@@ -132,7 +132,26 @@ export function QuestionCard({
       <div className="mt-4">
         {(question.type === "short_text" || question.type === "long_text") && (
           <>
-            <div className={previewBox}>Respondent answers here</div>
+            <div className={previewBox}>
+              {config.input_format === "email" ? "name@example.com" : "Respondent answers here"}
+            </div>
+            {question.type === "short_text" && (
+              <label className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                Answer format
+                <select
+                  className={selectClass}
+                  value={config.input_format ?? "text"}
+                  onChange={(e) =>
+                    onConfigChange({
+                      input_format: e.target.value === "email" ? "email" : undefined,
+                    })
+                  }
+                >
+                  <option value="text">Any text</option>
+                  <option value="email">Email address</option>
+                </select>
+              </label>
+            )}
             <label className="mt-3 flex items-center gap-2 text-xs text-slate-500">
               Max characters
               <select

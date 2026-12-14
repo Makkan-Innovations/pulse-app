@@ -3,6 +3,15 @@
 import { useState } from "react";
 
 import { ROLES, ROLE_INFO, UserRoleBadge } from "@/components/admin/user-role-badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api-client";
 import { updateUserRole } from "@/lib/admin-api";
 import type { User, UserRole } from "@/types/auth";
@@ -23,6 +32,7 @@ export function UserRoleControl({
   onError: (message: string) => void;
 }) {
   const [isSaving, setIsSaving] = useState(false);
+  const [pendingRole, setPendingRole] = useState<UserRole | null>(null);
 
   if (isSelf) {
     return (
@@ -33,15 +43,13 @@ export function UserRoleControl({
     );
   }
 
-  async function handleChange(role: UserRole) {
-    const { label } = ROLE_INFO[role];
-    if (!window.confirm(`Make ${user.name} a ${label}?\n\n${label}: ${ROLE_INFO[role].description}.`)) {
-      return;
-    }
-
+  async function confirmChange() {
+    if (!pendingRole) return;
+    const role = pendingRole;
     setIsSaving(true);
     try {
       onChanged(await updateUserRole(user.id, role));
+      setPendingRole(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 0) {
         onError("Could not reach the server. The role was not changed.");
@@ -56,24 +64,57 @@ export function UserRoleControl({
       } else {
         onError(`Could not change ${user.name}'s role. Please try again.`);
       }
+      setPendingRole(null);
     } finally {
       setIsSaving(false);
     }
   }
 
   return (
-    <select
-      value={user.role}
-      disabled={isSaving}
-      onChange={(e) => handleChange(e.target.value as UserRole)}
-      aria-label={`Role for ${user.name}`}
-      className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#050d63] disabled:opacity-60"
-    >
-      {ROLES.map((role) => (
-        <option key={role} value={role}>
-          {ROLE_INFO[role].label}
-        </option>
-      ))}
-    </select>
+    <>
+      <select
+        value={user.role}
+        disabled={isSaving}
+        onChange={(e) => setPendingRole(e.target.value as UserRole)}
+        aria-label={`Role for ${user.name}`}
+        className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#050d63] disabled:opacity-60"
+      >
+        {ROLES.map((role) => (
+          <option key={role} value={role}>
+            {ROLE_INFO[role].label}
+          </option>
+        ))}
+      </select>
+      <Dialog
+        open={pendingRole !== null}
+        onOpenChange={(open) => {
+          if (!open && !isSaving) setPendingRole(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Make {user.name} a {ROLE_INFO[pendingRole ?? user.role].label}?
+            </DialogTitle>
+            <DialogDescription>
+              {ROLE_INFO[pendingRole ?? user.role].description}. This change takes effect immediately.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving}
+              onClick={() => setPendingRole(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="button" disabled={isSaving} onClick={confirmChange}>
+              {isSaving ? "Updating role…" : "Confirm role change"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

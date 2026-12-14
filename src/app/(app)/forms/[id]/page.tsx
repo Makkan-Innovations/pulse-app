@@ -4,15 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
+import { useAuth } from "@/components/auth-provider";
 import { FormBuilder } from "@/components/builder/form-builder";
 import { FormLiveView } from "@/components/forms/form-live-view";
 import { FormPageSkeleton } from "@/components/shared/loading-state";
-import { getFormById } from "@/lib/forms-api";
+import { getAvailableForms, getFormById, isFormClosed } from "@/lib/forms-api";
 import type { Form } from "@/types/form";
 
 export default function FormPage() {
   const { id: formId } = useParams<{ id: string }>();
   const router = useRouter();
+  const { user } = useAuth();
 
   const [form, setForm] = useState<Form | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -21,6 +23,19 @@ export default function FormPage() {
   useEffect(() => {
     async function loadForm() {
       try {
+        if (user?.role?.toLowerCase() === "respondent") {
+          const available = await getAvailableForms();
+          const formToFill = available.find(
+            (candidate) =>
+              candidate.form_id === formId &&
+              candidate.status === "published" &&
+              !isFormClosed(candidate) &&
+              !candidate.has_responded,
+          );
+          router.replace(formToFill?.share_slug ? `/f/${encodeURIComponent(formToFill.share_slug)}` : "/forms");
+          return;
+        }
+
         const data = await getFormById(formId);
 
         if (!data) {
@@ -43,7 +58,7 @@ export default function FormPage() {
     }
 
     loadForm();
-  }, [formId, router]);
+  }, [formId, router, user]);
 
   if (isLoading) {
     return <FormPageSkeleton />;
