@@ -84,6 +84,16 @@ export interface RespondentStatus {
   can_view_results: boolean;
 }
 
+/** A form the signed-in respondent has submitted (GET /forms/completed). */
+export interface CompletedForm extends Form {
+  last_submitted_at: string;
+  submission_count: number;
+  /** Still open: published and not past its deadline. */
+  accepting_responses: boolean;
+  /** Open, and allows more than one response per person. */
+  can_respond_again: boolean;
+}
+
 /* ---------- What respondents may see ---------- */
 
 /** One of your own responses (GET /forms/{id}/responses/mine). */

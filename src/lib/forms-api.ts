@@ -1,6 +1,7 @@
 import * as mock from "@/lib/mock-api";
 import { ApiError, apiDownload, apiRequest } from "@/lib/api-client";
 import {
+  completedFormFromApi,
   formFromApi,
   formToApi,
   questionToApi,
@@ -8,6 +9,7 @@ import {
   respondentResultsFromApi,
   respondentStatusFromApi,
   responseFromApi,
+  type ApiCompletedForm,
   type ApiForm,
   type ApiPage,
   type ApiQuestion,
@@ -17,6 +19,7 @@ import {
   type ApiResponse,
 } from "@/lib/api-mappers";
 import type {
+  CompletedForm,
   FileAnswer,
   Form,
   FormResponse,
@@ -59,6 +62,19 @@ export async function getAvailableForms(): Promise<Form[]> {
     throw new Error("The available forms response must include completion status and a share slug.");
   }
   return forms.map((form) => formFromApi(form));
+}
+
+/**
+ * GET /forms/completed: forms the signed-in respondent has submitted,
+ * including ones that have since closed, newest submission first.
+ * Anonymous forms never appear (they do not record who responded).
+ */
+export async function getCompletedForms(): Promise<CompletedForm[]> {
+  if (USE_MOCK_API) {
+    throw new Error("Completed respondent forms require the live API.");
+  }
+  const forms = await apiRequest<ApiCompletedForm[]>("/forms/completed");
+  return forms.map(completedFormFromApi);
 }
 
 /** GET /forms/{id} + GET /forms/{id}/questions, in parallel. */

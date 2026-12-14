@@ -79,11 +79,3 @@ export function RespondentAccessNote({
   );
 }
 
-/** One short line for dashboard cards. */
-export function respondentAccessSummary(settings: FormSettings): string {
-  const access = respondentAccess(settings);
-  if (access.ownAnswers && access.results) return "Your answers and results are shared";
-  if (access.results) return "Results are shared";
-  if (access.ownAnswers) return "Your answers are viewable";
-  return "Results are private";
-}

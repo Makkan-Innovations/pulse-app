@@ -1,4 +1,5 @@
 import type {
+  CompletedForm,
   Form,
   FormQuestion,
   FormResponse,
@@ -363,5 +364,24 @@ export function respondentResultsFromApi(api: ApiRespondentResults): RespondentR
       min: q.stats?.min,
       max: q.stats?.max,
     })),
+  };
+}
+
+/* ---------- Completed forms ---------- */
+
+export interface ApiCompletedForm extends ApiForm {
+  lastSubmittedAt: string;
+  submissionCount: number;
+  acceptingResponses: boolean;
+  canRespondAgain: boolean;
+}
+
+export function completedFormFromApi(api: ApiCompletedForm): CompletedForm {
+  return {
+    ...formFromApi(api),
+    last_submitted_at: api.lastSubmittedAt,
+    submission_count: api.submissionCount,
+    accepting_responses: api.acceptingResponses,
+    can_respond_again: api.canRespondAgain,
   };
 }
