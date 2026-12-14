@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CopyPlus, Loader2, Trash2, X } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
-import { duplicateForm, getForms, PartialSaveError } from "@/lib/forms-api";
+import { duplicateForm, getForms, PartialSaveError, getForms, isFormClosed  } from "@/lib/forms-api";
 import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
 import { EmptyFormsState } from "@/components/forms/empty-forms-state"; // NEW
+import { RespondentForms } from "@/components/forms/respondent-forms";
+import { useAuth } from "@/components/auth-provider";
 import { FormsTableSkeleton } from "@/components/shared/loading-state";
 import type { Form, FormStatus } from "@/types/form";
 
@@ -17,6 +19,9 @@ const statusStyles: Record<FormStatus, string> = {
   closed: "bg-amber-50 text-amber-700",
 };
 
+function displayStatus(form: Form): FormStatus {
+  return isFormClosed(form) ? "closed" : form.status;
+}
 
 /** Turns a failed duplicate into a message the user can act on. */
 function duplicateErrorMessage(err: unknown): string {
@@ -30,6 +35,8 @@ function duplicateErrorMessage(err: unknown): string {
 
 export default function FormsPage() {
   const router = useRouter();
+
+function CreatorFormsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | FormStatus>("all");
 
@@ -122,8 +129,7 @@ export default function FormsPage() {
         .toLowerCase()
         .includes(search.toLowerCase());
 
-      const matchesStatus =
-        statusFilter === "all" || form.status === statusFilter;
+      const matchesStatus = statusFilter === "all" || displayStatus(form) === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
@@ -132,9 +138,9 @@ export default function FormsPage() {
   // Calculate the number of forms in each status
   const counts = {
     all: forms.length,
-    draft: forms.filter((form) => form.status === "draft").length,
-    published: forms.filter((form) => form.status === "published").length,
-    closed: forms.filter((form) => form.status === "closed").length,
+    draft: forms.filter((form) => displayStatus(form) === "draft").length,
+    published: forms.filter((form) => displayStatus(form) === "published").length,
+    closed: forms.filter((form) => displayStatus(form) === "closed").length,
   };
 
   // NEW: true when the API worked and there are no forms at all
@@ -303,9 +309,9 @@ export default function FormsPage() {
                           </td>
                           <td className="px-4 py-5">
                             <span
-                              className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusStyles[form.status]}`}
+                              className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusStyles[displayStatus(form)]}`}
                             >
-                              {form.status}
+                              {displayStatus(form)}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-5 text-slate-600">
@@ -323,7 +329,7 @@ export default function FormsPage() {
                               : "—"}
                           </td>
                           <td className="whitespace-nowrap px-6 py-5 text-right">
-                            {form.status !== "draft" && (
+                            {displayStatus(form) !== "draft" && (
                               <Link
                                 href={`/forms/${form.form_id}/results`}
                                 className="mr-4 font-medium text-[#050d63] hover:underline"
@@ -331,12 +337,12 @@ export default function FormsPage() {
                                 Results
                               </Link>
                             )}
-                            {form.status !== "closed" && (
+                            {displayStatus(form) !== "closed" && (
                               <Link
                                 href={`/forms/${form.form_id}`}
                                 className="font-medium text-slate-800 hover:underline"
                               >
-                                {form.status === "draft" ? "Continue" : "Share"}
+                                {displayStatus(form) === "draft" ? "Continue" : "Share"}
                               </Link>
                             )}
                             <button
@@ -402,4 +408,9 @@ export default function FormsPage() {
       />
     </main>
   );
+}
+
+export default function FormsPage() {
+  const { user } = useAuth();
+  return user?.role?.toLowerCase() === "respondent" ? <RespondentForms /> : <CreatorFormsPage />;
 }

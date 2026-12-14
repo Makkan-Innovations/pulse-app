@@ -87,7 +87,15 @@ export default function FormResultsPage() {
 
   return (
     <main className="w-full flex-1">
-      <ResultsHeader form={form} responseCount={responses.length} />
+      <ResultsHeader
+        form={form}
+        responseCount={responses.length}
+        // Closing/reopening changes the badge, the Copy link button and
+        // the empty-state text, so the page keeps the updated form
+        onFormChange={(updated) =>
+          setState((prev) => (prev.kind === "ready" ? { ...prev, form: updated } : prev))
+        }
+      />
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-8">
         {responses.length === 0 ? (

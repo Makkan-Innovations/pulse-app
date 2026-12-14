@@ -86,8 +86,8 @@ export default function ResultsIndexPage() {
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500">
                       <FormStatusBadge status={form.status} />
                       <span>
-                        {form.questions.length}{" "}
-                        {form.questions.length === 1 ? "question" : "questions"}
+                        {form.question_count ?? form.questions.length}{" "}
+                        {(form.question_count ?? form.questions.length) === 1 ? "question" : "questions"}
                       </span>
                     </div>
                   </div>

@@ -196,15 +196,17 @@ export function SettingsPanel({
           onSettingsChange({
             anonymous: value,
             one_response: value ? false : settings.one_response,
+            show_own_answers: value ? false : settings.show_own_answers,
           })
         }
       >
         {settings.anonymous ? (
           <>
             <b className="font-semibold text-slate-700">On:</b> anyone with the
-            link can answer without signing in. Answers are not linked to an
-            account — even people who are signed in answer anonymously — so
-            you will see what was said, but not who said it.
+            link can answer without signing in. Pulse does not attach the
+            respondent&apos;s account to the response, even when they are signed
+            in. If your questions ask for names, email addresses, or other
+            identifying details, responses may still identify the respondent.
           </>
         ) : (
           <>
@@ -227,6 +229,34 @@ export function SettingsPanel({
           : settings.one_response
             ? "Each person can submit once. A second try is refused with a message saying they have already answered."
             : "People can submit more than once — useful for logs or repeated check-ins."}
+      </SettingRow>
+
+      {/* What respondents can see after submitting */}
+      <SettingRow
+        id="setting-show-own-answers"
+        label="Respondents can see their answers"
+        checked={Boolean(settings.show_own_answers) && !settings.anonymous}
+        disabled={settings.anonymous}
+        onChange={(value) => onSettingsChange({ show_own_answers: value })}
+      >
+        {settings.anonymous
+          ? "Not available while answers are anonymous: responses are not linked to an account."
+          : settings.show_own_answers
+            ? "After submitting, each person can look back at the answers they gave."
+            : "People only see a confirmation that they submitted, not their answers."}
+      </SettingRow>
+
+      <SettingRow
+        id="setting-show-results"
+        label="Share results with respondents"
+        checked={Boolean(settings.show_results_to_respondents)}
+        onChange={(value) => onSettingsChange({ show_results_to_respondents: value })}
+      >
+        {settings.show_results_to_respondents
+          ? settings.anonymous
+            ? "Anyone with the link can see the overall totals: an anonymous form cannot check who responded. Written answers, files and names are never shared."
+            : "People who responded can see the overall totals. Written answers, files and names are never shared."
+          : "Results stay private to you and admins. You can change this at any time, even after responses come in."}
       </SettingRow>
 
       {/* Deadline */}
