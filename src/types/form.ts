@@ -96,9 +96,17 @@ export interface SubmitAnswer {
   value: Exclude<AnswerValue, null>;
 }
 
+/** Who sent a response. Only ever present on non-anonymous forms. */
+export interface ResponseRespondent {
+  id?: string;
+  name?: string;
+  email?: string;
+}
+
 export interface FormResponse {
   id: string;
   form_id: string;
   submitted_at: string; // ISO date
   answers: SubmitAnswer[];
+  respondent?: ResponseRespondent;
 }

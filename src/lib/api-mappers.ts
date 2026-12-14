@@ -86,6 +86,9 @@ export interface ApiResponse {
   formId: string;
   submittedAt: string;
   answers: { questionId: string; value: unknown }[];
+  /** ⚠️ PROPOSED: who sent it, on non-anonymous forms only. */
+  respondent?: { id?: string; name?: string | null; email?: string | null } | null;
+  respondentId?: string | null;
 }
 
 export interface ApiPage<T> {
@@ -255,7 +258,17 @@ export function formToApi(form: Form) {
 /* ---------- Responses ---------- */
 
 export function responseFromApi(r: ApiResponse): FormResponse {
+  const who = r.respondent;
+  const respondent =
+    who || r.respondentId
+      ? {
+          id: who?.id ?? r.respondentId ?? undefined,
+          name: who?.name ?? undefined,
+          email: who?.email ?? undefined,
+        }
+      : undefined;
   return {
+    respondent,
     id: r.id,
     form_id: r.formId,
     submitted_at: r.submittedAt,
