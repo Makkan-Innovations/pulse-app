@@ -202,9 +202,10 @@ export function SettingsPanel({
         {settings.anonymous ? (
           <>
             <b className="font-semibold text-slate-700">On:</b> anyone with the
-            link can answer without signing in. Answers are not linked to an
-            account — even people who are signed in answer anonymously — so
-            you will see what was said, but not who said it.
+            link can answer without signing in. Pulse does not attach the
+            respondent&apos;s account to the response, even when they are signed
+            in. If your questions ask for names, email addresses, or other
+            identifying details, responses may still identify the respondent.
           </>
         ) : (
           <>
