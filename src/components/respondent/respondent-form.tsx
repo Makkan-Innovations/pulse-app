@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { CircleCheck } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
+import { AlreadyRespondedState } from "@/components/respondent/already-responded-state";
 import { QuestionRenderer } from "@/components/questions/question-renderer";
 import { SignInRequiredDialog } from "@/components/respondent/sign-in-required-dialog";
 import { SubmissionError } from "@/components/respondent/submission-error";
@@ -48,6 +49,7 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   const [banner, setBanner] = useState<Banner>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasFailedOnce, setHasFailedOnce] = useState(false);
+  const [alreadyResponded, setAlreadyResponded] = useState(false);
   const [previewPassed, setPreviewPassed] = useState(false);
   const [signInDismissed, setSignInDismissed] = useState(false);
 
@@ -149,10 +151,9 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
           needsSignIn: true,
         });
       } else if (err instanceof ApiError && err.status === 409) {
-        setBanner({
-          title: "You have already answered this form.",
-          messages: ["It accepts one response per person."],
-        });
+        // Backstop: the server is the final authority on one-response forms
+        setAlreadyResponded(true);
+        window.scrollTo({ top: 0 });
       } else if (err instanceof ApiError && (err.status === 400 || err.status === 404)) {
         // Closed, past its deadline, or removed while they were answering
         setBanner({
@@ -179,6 +180,15 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   // On the public page the form title is the page's main heading (h1).
   // In the builder preview it sits under the builder's own h1, so h2.
   const TitleHeading = isPreview ? "h2" : "h1";
+
+  if (alreadyResponded && !isPreview) {
+    return (
+      <AlreadyRespondedState
+        formTitle={form.title}
+        showBackLink={!embed && user?.role?.toLowerCase() === "respondent"}
+      />
+    );
+  }
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">

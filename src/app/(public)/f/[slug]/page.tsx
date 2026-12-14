@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { SearchX } from "lucide-react";
 
+import { AlreadyRespondedState } from "@/components/respondent/already-responded-state";
 import { ClosedFormState } from "@/components/respondent/closed-form-state";
 import { PublicFormHeader } from "@/components/respondent/public-form-header";
 import { RespondentForm } from "@/components/respondent/respondent-form";
@@ -12,7 +13,7 @@ import { SubmissionConfirmation } from "@/components/respondent/submission-confi
 import { useAuth } from "@/components/auth-provider";
 import { PublicFormSkeleton } from "@/components/shared/loading-state";
 import { ApiError } from "@/lib/api-client";
-import { getFormBySlug, isFormClosed } from "@/lib/forms-api";
+import { getFormBySlug, getMyResponseStatus, isFormClosed } from "@/lib/forms-api";
 import type { Form, FormResponse } from "@/types/form";
 
 type PageState =
@@ -21,12 +22,16 @@ type PageState =
   | { kind: "error" }
   | { kind: "closed"; form: Form }
   | { kind: "open"; form: Form }
+  | { kind: "already-responded"; form: Form }
   | { kind: "submitted"; form: Form; response: FormResponse };
 
 export default function RespondentFormPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const [state, setState] = useState<PageState>({ kind: "loading" });
+  // One-response forms: has this person already answered? Checked before
+  // the questions are shown; the id of the form we have an answer for.
+  const [checkedFormId, setCheckedFormId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,14 +55,39 @@ export default function RespondentFormPage() {
     };
   }, [slug]);
 
+  const openForm = state.kind === "open" ? state.form : null;
+  const needsResponseCheck = Boolean(
+    openForm && openForm.settings.one_response && !openForm.settings.anonymous,
+  );
+
+  useEffect(() => {
+    // Signed out: the sign-in dialog handles them; nothing to check yet
+    if (!openForm || !needsResponseCheck || authLoading || !user) return;
+    let cancelled = false;
+    getMyResponseStatus(openForm.form_id).then((hasResponded) => {
+      if (cancelled) return;
+      if (hasResponded) setState({ kind: "already-responded", form: openForm });
+      setCheckedFormId(openForm.form_id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [openForm, needsResponseCheck, authLoading, user]);
+
   const anonymous = "form" in state ? state.form.settings.anonymous : false;
+  const isRespondent = user?.role?.toLowerCase() === "respondent";
+  const holdQuestions =
+    needsResponseCheck &&
+    (authLoading || (Boolean(user) && checkedFormId !== openForm?.form_id));
 
   return (
     <div className="min-h-screen w-full bg-slate-50">
       <PublicFormHeader anonymous={anonymous} />
 
       <main className="mx-auto w-full max-w-180 px-4 py-6 sm:px-6 sm:py-10">
-        {state.kind === "loading" && <PublicFormSkeleton />}
+        {(state.kind === "loading" || (state.kind === "open" && holdQuestions)) && (
+          <PublicFormSkeleton />
+        )}
 
         {state.kind === "not-found" && (
           <div className="mx-auto flex max-w-lg flex-col items-center gap-4 py-16 text-center">
@@ -87,7 +117,11 @@ export default function RespondentFormPage() {
           <ClosedFormState deadline={state.form.settings.deadline} />
         )}
 
-        {state.kind === "open" && (
+        {state.kind === "already-responded" && (
+          <AlreadyRespondedState formTitle={state.form.title} showBackLink={isRespondent} />
+        )}
+
+        {state.kind === "open" && !holdQuestions && (
           <RespondentForm
             form={state.form}
             mode="live"
@@ -106,7 +140,7 @@ export default function RespondentFormPage() {
               anonymous={state.form.settings.anonymous}
               thankYouMessage={state.form.settings.thank_you_message}
             />
-            {user?.role?.toLowerCase() === "respondent" && (
+            {isRespondent && (
               <div className="pb-12 text-center">
                 <Link
                   href="/forms"

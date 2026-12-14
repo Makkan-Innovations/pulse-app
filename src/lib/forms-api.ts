@@ -195,6 +195,27 @@ export function formIdentifiesRespondent(settings: Form["settings"]): boolean {
   return !settings.anonymous || settings.one_response;
 }
 
+/**
+ * Has the signed-in person already submitted this form? Asked before the
+ * questions are shown on one-response-per-person forms, so a second attempt
+ * is stopped up front instead of at Submit.
+ *
+ * Uses GET /forms/available, whose items carry `hasResponded` for the
+ * signed-in user. Returns null when we cannot tell (mock mode, signed out,
+ * a role the endpoint does not serve, or a network error): the form is then
+ * shown, and the server's 409 on submit is still the final check.
+ */
+export async function getMyResponseStatus(formId: string): Promise<boolean | null> {
+  if (USE_MOCK_API) return null;
+  try {
+    const forms = await apiRequest<ApiForm[]>("/forms/available");
+    const match = forms.find((form) => form.id === formId);
+    return typeof match?.hasResponded === "boolean" ? match.hasResponded : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Closed by status, or the deadline day has fully passed. */
 export function isFormClosed(form: Form): boolean {
   if (form.status === "closed") return true;
