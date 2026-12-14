@@ -84,6 +84,34 @@ export interface RespondentStatus {
   can_view_results: boolean;
 }
 
+/* ---------- What respondents may see ---------- */
+
+/** One of your own responses (GET /forms/{id}/responses/mine). */
+export interface OwnResponse {
+  id: string;
+  submitted_at: string;
+  /** In question order; unanswered questions are left out. */
+  answers: { questionId: string; label: string; type: QuestionType; value: SubmitAnswer["value"] }[];
+}
+
+/**
+ * Totals only (GET /forms/{id}/responses/results): never individual text
+ * answers, files or names.
+ */
+export interface RespondentResults {
+  response_count: number;
+  questions: {
+    question_id: string;
+    label: string;
+    type: QuestionType;
+    answer_count: number;
+    option_counts?: { option: string; count: number }[];
+    average?: number | null;
+    min?: number | null;
+    max?: number | null;
+  }[];
+}
+
 /* ---------- Responses ---------- */
 
 /**

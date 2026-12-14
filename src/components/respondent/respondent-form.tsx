@@ -194,6 +194,7 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
       <AlreadyRespondedState
         formTitle={form.title}
         settings={form.settings}
+        viewHref={!embed && form.share_slug ? `/f/${encodeURIComponent(form.share_slug)}/view` : undefined}
         showBackLink={!embed && user?.role?.toLowerCase() === "respondent"}
       />
     );

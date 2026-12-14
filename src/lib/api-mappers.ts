@@ -4,8 +4,10 @@ import type {
   FormResponse,
   FormStatus,
   FormType,
+  OwnResponse,
   QuestionType,
   RespondentBlockReason,
+  RespondentResults,
   RespondentStatus,
   SubmitAnswer,
 } from "@/types/form";
@@ -304,5 +306,62 @@ export function respondentStatusFromApi(api: ApiRespondentStatus): RespondentSta
     reason: api.reason ? (api.reason.toLowerCase() as RespondentBlockReason) : null,
     can_view_own_answers: api.canViewOwnAnswers,
     can_view_results: api.canViewResults,
+  };
+}
+
+/* ---------- What respondents may see ---------- */
+
+export interface ApiOwnResponses {
+  formId: string;
+  items: {
+    id: string;
+    submittedAt: string;
+    answers: { questionId: string; label: string; type: ApiQuestionType; value: unknown }[];
+  }[];
+}
+
+export function ownResponsesFromApi(api: ApiOwnResponses): OwnResponse[] {
+  return api.items.map((item) => ({
+    id: item.id,
+    submitted_at: item.submittedAt,
+    answers: item.answers.map((a) => ({
+      questionId: a.questionId,
+      label: a.label,
+      type: questionTypeFromApi(a.type),
+      value: a.value as SubmitAnswer["value"],
+    })),
+  }));
+}
+
+export interface ApiRespondentResults {
+  formId: string;
+  responseCount: number;
+  questions: {
+    questionId: string;
+    label: string;
+    type: ApiQuestionType;
+    answerCount: number;
+    stats: {
+      optionCounts?: { option: string; count: number }[];
+      average?: number | null;
+      min?: number | null;
+      max?: number | null;
+    };
+  }[];
+}
+
+export function respondentResultsFromApi(api: ApiRespondentResults): RespondentResults {
+  return {
+    response_count: api.responseCount,
+    questions: api.questions.map((q) => ({
+      question_id: q.questionId,
+      label: q.label,
+      type: questionTypeFromApi(q.type),
+      answer_count: q.answerCount,
+      option_counts: q.stats?.optionCounts,
+      average: q.stats?.average,
+      min: q.stats?.min,
+      max: q.stats?.max,
+    })),
   };
 }

@@ -82,6 +82,7 @@ export default function RespondentFormPage() {
 
   const anonymous = "form" in state ? state.form.settings.anonymous : false;
   const isRespondent = user?.role?.toLowerCase() === "respondent";
+  const viewHref = `/f/${encodeURIComponent(slug)}/view`;
   const holdQuestions =
     needsResponseCheck &&
     (authLoading || (Boolean(user) && checkedFormId !== openForm?.form_id));
@@ -126,6 +127,8 @@ export default function RespondentFormPage() {
           <AlreadyRespondedState
             formTitle={state.form.title}
             settings={state.form.settings}
+            status={state.status}
+            viewHref={viewHref}
             showBackLink={isRespondent}
           />
         )}
@@ -149,6 +152,7 @@ export default function RespondentFormPage() {
               anonymous={state.form.settings.anonymous}
               thankYouMessage={state.form.settings.thank_you_message}
               settings={state.form.settings}
+              viewHref={viewHref}
             />
             {isRespondent && (
               <div className="pb-12 text-center">

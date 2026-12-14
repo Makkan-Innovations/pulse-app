@@ -4,11 +4,15 @@ import {
   formFromApi,
   formToApi,
   questionToApi,
+  ownResponsesFromApi,
+  respondentResultsFromApi,
   respondentStatusFromApi,
   responseFromApi,
   type ApiForm,
   type ApiPage,
   type ApiQuestion,
+  type ApiOwnResponses,
+  type ApiRespondentResults,
   type ApiRespondentStatus,
   type ApiResponse,
 } from "@/lib/api-mappers";
@@ -16,6 +20,8 @@ import type {
   FileAnswer,
   Form,
   FormResponse,
+  OwnResponse,
+  RespondentResults,
   RespondentStatus,
   SubmitAnswer,
 } from "@/types/form";
@@ -328,4 +334,34 @@ export async function exportResponses(
   if (USE_MOCK_API) throw new Error("Export needs the real API.");
   const safeName = title.replace(/[^\w-]+/g, "-").toLowerCase() || "responses";
   await apiDownload(`/forms/${formId}/responses/export.${format}`, `${safeName}.${format}`);
+}
+
+/* ---------- What respondents may see ---------- */
+
+/**
+ * GET /forms/{id}/responses/mine: your own responses, newest first.
+ * 403 when the owner has not allowed it or the form is anonymous.
+ */
+export async function getMyResponses(formId: string): Promise<OwnResponse[]> {
+  if (USE_MOCK_API) throw new ApiError("Viewing your answers needs the real API.", 404);
+  return ownResponsesFromApi(
+    await apiRequest<ApiOwnResponses>(`/forms/${formId}/responses/mine`),
+  );
+}
+
+/**
+ * GET /forms/{id}/responses/results: totals only. 403 when results are not
+ * shared or (signed-in forms) you have not responded; 401 when you must
+ * sign in. `identify`: send our token (not on anonymous forms).
+ */
+export async function getRespondentResults(
+  formId: string,
+  identify: boolean,
+): Promise<RespondentResults> {
+  if (USE_MOCK_API) throw new ApiError("Viewing results needs the real API.", 404);
+  return respondentResultsFromApi(
+    await apiRequest<ApiRespondentResults>(`/forms/${formId}/responses/results`, {
+      auth: identify,
+    }),
+  );
 }

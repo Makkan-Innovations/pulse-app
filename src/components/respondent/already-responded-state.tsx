@@ -3,7 +3,7 @@ import { CircleCheck } from "lucide-react";
 
 import { FormStateScreen } from "@/components/respondent/form-state-screen";
 import { RespondentAccessNote } from "@/components/respondent/respondent-access-note";
-import type { FormSettings } from "@/types/form";
+import type { FormSettings, RespondentStatus } from "@/types/form";
 
 /**
  * Shown instead of the questions when a one-response-per-person form has
@@ -14,10 +14,14 @@ import type { FormSettings } from "@/types/form";
 export function AlreadyRespondedState({
   formTitle,
   settings,
+  status,
+  viewHref,
   showBackLink,
 }: {
   formTitle: string;
   settings: FormSettings;
+  status?: RespondentStatus | null;
+  viewHref?: string;
   /** Respondents get a way back to their forms list. */
   showBackLink: boolean;
 }) {
@@ -35,7 +39,7 @@ export function AlreadyRespondedState({
       <span className="max-w-full break-words rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-600">
         {formTitle}
       </span>
-      <RespondentAccessNote settings={settings} />
+      <RespondentAccessNote settings={settings} status={status} viewHref={viewHref} />
       {showBackLink && (
         <Link
           href="/forms"
