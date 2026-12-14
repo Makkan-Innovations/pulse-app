@@ -56,6 +56,8 @@ export interface ApiForm {
 
 export interface ApiQuestionConfig {
   maxLength?: number;
+  /** Short text only. ⚠️ PROPOSED: the API should validate it too. */
+  format?: "email";
   placeholder?: string;
   options?: string[];
   allowMultiple?: boolean;
@@ -130,6 +132,7 @@ export function questionFromApi(q: ApiQuestion): FormQuestion {
   const c = q.config ?? {};
   const config: FormQuestion["config"] = {};
   if (c.maxLength !== undefined) config.max_length = c.maxLength;
+  if (c.format === "email") config.input_format = "email";
   if (c.options) config.options = c.options;
   if (c.allowMultiple !== undefined) config.allow_multiple_answers = c.allowMultiple;
   if (c.min !== undefined) config.min = c.min;
@@ -154,6 +157,9 @@ export function questionToApi(q: FormQuestion) {
 
   switch (q.type) {
     case "short_text":
+      if (c.max_length) config.maxLength = c.max_length;
+      if (c.input_format === "email") config.format = "email";
+      break;
     case "long_text":
       if (c.max_length) config.maxLength = c.max_length;
       break;

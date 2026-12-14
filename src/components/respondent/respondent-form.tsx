@@ -17,6 +17,7 @@ import {
   uploadFileAnswer,
 } from "@/lib/forms-api";
 import {
+  asksForEmail,
   isEmptyAnswer,
   mapApiAnswerErrors,
   toSubmitAnswers,
@@ -66,6 +67,11 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
     !embed &&
     !form.settings.anonymous &&
     user?.role?.toLowerCase() === "respondent";
+
+  // An anonymous form that asks for an email can still identify people:
+  // say so rather than promise anonymity the answers themselves undo.
+  const anonymousButAsksEmail =
+    form.settings.anonymous && form.questions.some(asksForEmail);
 
   const answeredCount = form.questions.filter(
     (q) => !isEmptyAnswer(answers[q.id] ?? null),
@@ -229,7 +235,10 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         <p className="mt-1.5 text-sm text-slate-500">
           {form.questions.length}{" "}
           {form.questions.length === 1 ? "question" : "questions"}
-          {form.settings.anonymous && " · Your answers are not linked to your name."}
+          {form.settings.anonymous &&
+            (anonymousButAsksEmail
+              ? " · Your account is not linked to your answers, but this form asks for your email address, which the form owner will see."
+              : " · Your answers are not linked to your name.")}
         </p>
       </div>
 

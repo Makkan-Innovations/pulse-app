@@ -7,6 +7,21 @@ import type {
 
 /* ---------- Helpers ---------- */
 
+/**
+ * A practical email check: something@domain.tld, no spaces. Deliberately
+ * not RFC-complete; the server validates again.
+ */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function isValidEmail(value: string): boolean {
+  return EMAIL_PATTERN.test(value.trim());
+}
+
+/** Questions whose answer is an email address (and so identifies someone). */
+export function asksForEmail(question: FormQuestion): boolean {
+  return question.type === "short_text" && question.config?.input_format === "email";
+}
+
 export function isEmptyAnswer(value: AnswerValue): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value === "string") return value.trim() === "";
@@ -79,6 +94,9 @@ export function validateAnswer(
       const max = config.max_length;
       if (max && value.length > max) {
         return `Keep it to ${max.toLocaleString()} characters (you have ${value.length.toLocaleString()}).`;
+      }
+      if (asksForEmail(question) && !isValidEmail(value)) {
+        return "Enter a valid email address, like name@example.com.";
       }
       return null;
     }

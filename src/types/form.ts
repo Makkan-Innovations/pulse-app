@@ -33,6 +33,8 @@ export interface FormQuestion {
     max?: number;
     options?: string[];
     max_length?: number;
+    /** Short text only: "email" checks the answer is an email address. */
+    input_format?: "email";
     max_file_size_mb?: number;
     allowed_file_types?: string[];
     allow_multiple_answers?: boolean;
