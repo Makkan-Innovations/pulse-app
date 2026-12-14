@@ -4,13 +4,21 @@ import {
   formFromApi,
   formToApi,
   questionToApi,
+  respondentStatusFromApi,
   responseFromApi,
   type ApiForm,
   type ApiPage,
   type ApiQuestion,
+  type ApiRespondentStatus,
   type ApiResponse,
 } from "@/lib/api-mappers";
-import type { FileAnswer, Form, FormResponse, SubmitAnswer } from "@/types/form";
+import type {
+  FileAnswer,
+  Form,
+  FormResponse,
+  RespondentStatus,
+  SubmitAnswer,
+} from "@/types/form";
 
 /*
  * The single place components get form data from.
@@ -196,21 +204,19 @@ export function formIdentifiesRespondent(settings: Form["settings"]): boolean {
 }
 
 /**
- * Has the signed-in person already submitted this form? Asked before the
- * questions are shown on one-response-per-person forms, so a second attempt
- * is stopped up front instead of at Submit.
+ * GET /forms/{id}/my-status: can the signed-in person answer this form, and
+ * what may they see? Works for every role. Asked before the questions are
+ * shown, so a second attempt at a one-response form is stopped up front.
  *
- * Uses GET /forms/available, whose items carry `hasResponded` for the
- * signed-in user. Returns null when we cannot tell (mock mode, signed out,
- * a role the endpoint does not serve, or a network error): the form is then
- * shown, and the server's 409 on submit is still the final check.
+ * Returns null when we cannot tell (mock mode, signed out, network error):
+ * the form is then shown, and the server's 409 on submit is the final check.
  */
-export async function getMyResponseStatus(formId: string): Promise<boolean | null> {
+export async function getMyStatus(formId: string): Promise<RespondentStatus | null> {
   if (USE_MOCK_API) return null;
   try {
-    const forms = await apiRequest<ApiForm[]>("/forms/available");
-    const match = forms.find((form) => form.id === formId);
-    return typeof match?.hasResponded === "boolean" ? match.hasResponded : null;
+    return respondentStatusFromApi(
+      await apiRequest<ApiRespondentStatus>(`/forms/${formId}/my-status`),
+    );
   } catch {
     return null;
   }

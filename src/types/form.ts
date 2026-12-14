@@ -68,6 +68,22 @@ export interface Form {
   has_responded?: boolean;
 }
 
+/** Why the signed-in person cannot answer a form right now. */
+export type RespondentBlockReason =
+  | "form_closed"
+  | "deadline_passed"
+  | "sign_in_required"
+  | "already_responded";
+
+/** GET /forms/{id}/my-status: the signed-in person's state for one form. */
+export interface RespondentStatus {
+  has_responded: boolean;
+  can_respond: boolean;
+  reason: RespondentBlockReason | null;
+  can_view_own_answers: boolean;
+  can_view_results: boolean;
+}
+
 /* ---------- Responses ---------- */
 
 /**

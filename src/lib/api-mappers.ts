@@ -5,6 +5,8 @@ import type {
   FormStatus,
   FormType,
   QuestionType,
+  RespondentBlockReason,
+  RespondentStatus,
   SubmitAnswer,
 } from "@/types/form";
 
@@ -196,6 +198,9 @@ export function questionToApi(q: FormQuestion) {
 
 /* ---------- Forms ---------- */
 
+const readBool = (value: unknown): boolean | undefined =>
+  typeof value === "boolean" ? value : undefined;
+
 export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
   const s = api.settings ?? {};
   const ordered = [...questions].sort(
@@ -210,11 +215,13 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
     type: formTypeFromApi[api.type] ?? "survey",
     status: formStatusFromApi(api.status),
     settings: {
-      anonymous: s.allowAnonymous ?? false,
-      one_response: s.one_response ?? false,
+      // The API reads both spellings, so we do too
+      anonymous: readBool(s.allowAnonymous) ?? readBool(s.anonymous) ?? false,
+      one_response: readBool(s.one_response) ?? readBool(s.oneResponse) ?? false,
       deadline: s.deadline ? isoToLocalDate(s.deadline) : null,
       thank_you_message: s.thankYouMessage,
-      show_own_answers: s.showOwnAnswers === true && !(s.allowAnonymous ?? false),
+      show_own_answers:
+        s.showOwnAnswers === true && !(readBool(s.allowAnonymous) ?? readBool(s.anonymous) ?? false),
       show_results_to_respondents: s.showResultsToRespondents === true,
       invitation_send_mode: s.invitation_send_mode === "on_publish" ? "on_publish" : "manual",
       invitation_recipient_mode: s.invitation_recipient_mode === "selected" ? "selected" : "all_active",
@@ -276,5 +283,26 @@ export function responseFromApi(r: ApiResponse): FormResponse {
       questionId: a.questionId,
       value: a.value as SubmitAnswer["value"],
     })),
+  };
+}
+
+/* ---------- Respondent status ---------- */
+
+export interface ApiRespondentStatus {
+  formId: string;
+  hasResponded: boolean;
+  canRespond: boolean;
+  reason: "FORM_CLOSED" | "DEADLINE_PASSED" | "SIGN_IN_REQUIRED" | "ALREADY_RESPONDED" | null;
+  canViewOwnAnswers: boolean;
+  canViewResults: boolean;
+}
+
+export function respondentStatusFromApi(api: ApiRespondentStatus): RespondentStatus {
+  return {
+    has_responded: api.hasResponded,
+    can_respond: api.canRespond,
+    reason: api.reason ? (api.reason.toLowerCase() as RespondentBlockReason) : null,
+    can_view_own_answers: api.canViewOwnAnswers,
+    can_view_results: api.canViewResults,
   };
 }
