@@ -14,8 +14,8 @@ import { SubmissionConfirmation } from "@/components/respondent/submission-confi
 import { useAuth } from "@/components/auth-provider";
 import { PublicFormSkeleton } from "@/components/shared/loading-state";
 import { ApiError } from "@/lib/api-client";
-import { getFormBySlug, getMyResponseStatus, isFormClosed } from "@/lib/forms-api";
-import type { Form, FormResponse } from "@/types/form";
+import { getFormBySlug, getMyStatus, isFormClosed } from "@/lib/forms-api";
+import type { Form, FormResponse, RespondentStatus } from "@/types/form";
 
 type PageState =
   | { kind: "loading" }
@@ -23,7 +23,7 @@ type PageState =
   | { kind: "error" }
   | { kind: "closed"; form: Form }
   | { kind: "open"; form: Form }
-  | { kind: "already-responded"; form: Form }
+  | { kind: "already-responded"; form: Form; status: RespondentStatus }
   | { kind: "submitted"; form: Form; response: FormResponse };
 
 export default function RespondentFormPage() {
@@ -65,9 +65,14 @@ export default function RespondentFormPage() {
     // Signed out: the sign-in dialog handles them; nothing to check yet
     if (!openForm || !needsResponseCheck || authLoading || !user) return;
     let cancelled = false;
-    getMyResponseStatus(openForm.form_id).then((hasResponded) => {
+    getMyStatus(openForm.form_id).then((status) => {
       if (cancelled) return;
-      if (hasResponded) setState({ kind: "already-responded", form: openForm });
+      if (status?.reason === "already_responded") {
+        setState({ kind: "already-responded", form: openForm, status });
+      } else if (status?.reason === "form_closed" || status?.reason === "deadline_passed") {
+        // Closed on the server since the page loaded (or clocks disagree)
+        setState({ kind: "closed", form: openForm });
+      }
       setCheckedFormId(openForm.form_id);
     });
     return () => {
@@ -77,6 +82,7 @@ export default function RespondentFormPage() {
 
   const anonymous = "form" in state ? state.form.settings.anonymous : false;
   const isRespondent = user?.role?.toLowerCase() === "respondent";
+  const viewHref = `/f/${encodeURIComponent(slug)}/view`;
   const holdQuestions =
     needsResponseCheck &&
     (authLoading || (Boolean(user) && checkedFormId !== openForm?.form_id));
@@ -121,6 +127,8 @@ export default function RespondentFormPage() {
           <AlreadyRespondedState
             formTitle={state.form.title}
             settings={state.form.settings}
+            status={state.status}
+            viewHref={viewHref}
             showBackLink={isRespondent}
           />
         )}
@@ -144,6 +152,7 @@ export default function RespondentFormPage() {
               anonymous={state.form.settings.anonymous}
               thankYouMessage={state.form.settings.thank_you_message}
               settings={state.form.settings}
+              viewHref={viewHref}
             />
             {isRespondent && (
               <div className="pb-12 text-center">
