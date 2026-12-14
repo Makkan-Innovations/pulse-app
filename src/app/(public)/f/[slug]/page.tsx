@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { SearchX } from "lucide-react";
+import { SearchX, WifiOff } from "lucide-react";
 
 import { AlreadyRespondedState } from "@/components/respondent/already-responded-state";
 import { ClosedFormState } from "@/components/respondent/closed-form-state";
+import { FormStateScreen } from "@/components/respondent/form-state-screen";
 import { PublicFormHeader } from "@/components/respondent/public-form-header";
 import { RespondentForm } from "@/components/respondent/respondent-form";
 import { SubmissionConfirmation } from "@/components/respondent/submission-confirmation";
@@ -90,27 +91,26 @@ export default function RespondentFormPage() {
         )}
 
         {state.kind === "not-found" && (
-          <div className="mx-auto flex max-w-lg flex-col items-center gap-4 py-16 text-center">
-            <span className="flex h-18 w-18 items-center justify-center rounded-3xl bg-slate-100 text-slate-500">
-              <SearchX className="h-8 w-8" aria-hidden="true" />
-            </span>
-            <h1 className="text-2xl font-semibold text-slate-900">
-              We could not find this form.
-            </h1>
-            <p className="text-slate-500">
+          <FormStateScreen
+            tone="neutral"
+            icon={<SearchX className="h-8 w-8" aria-hidden="true" />}
+            title="We could not find this form."
+          >
+            <p className="text-base text-slate-500">
               Check the link with the person who shared it. It may have been
               mistyped, or the form may have been removed.
             </p>
-          </div>
+          </FormStateScreen>
         )}
 
         {state.kind === "error" && (
-          <div className="mx-auto max-w-lg py-16 text-center">
-            <h1 className="text-2xl font-semibold text-slate-900">
-              This form did not load.
-            </h1>
-            <p className="mt-3 text-slate-500">Check your connection and reload the page.</p>
-          </div>
+          <FormStateScreen
+            tone="neutral"
+            icon={<WifiOff className="h-8 w-8" aria-hidden="true" />}
+            title="This form did not load."
+          >
+            <p className="text-base text-slate-500">Check your connection and reload the page.</p>
+          </FormStateScreen>
         )}
 
         {state.kind === "closed" && (

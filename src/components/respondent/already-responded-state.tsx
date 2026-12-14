@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 
+import { FormStateScreen } from "@/components/respondent/form-state-screen";
 import { RespondentAccessNote } from "@/components/respondent/respondent-access-note";
 import type { FormSettings } from "@/types/form";
 
@@ -21,16 +22,12 @@ export function AlreadyRespondedState({
   showBackLink: boolean;
 }) {
   return (
-    <section
-      role="status"
-      className="mx-auto flex max-w-lg flex-col items-center gap-4 px-4 py-14 text-center sm:py-20"
+    <FormStateScreen
+      status
+      tone="success"
+      icon={<CircleCheck className="h-9 w-9" aria-hidden="true" />}
+      title="You have already responded to this form."
     >
-      <span className="flex h-18 w-18 items-center justify-center rounded-3xl bg-green-100 text-green-600">
-        <CircleCheck className="h-9 w-9" aria-hidden="true" />
-      </span>
-      <h1 className="text-[26px] font-semibold tracking-tight text-slate-900 sm:text-[32px]">
-        You have already responded to this form.
-      </h1>
       <p className="text-base text-slate-500">
         This form accepts one response per person, and we have yours. There is
         nothing more you need to do.
@@ -47,6 +44,6 @@ export function AlreadyRespondedState({
           Back to my forms
         </Link>
       )}
-    </section>
+    </FormStateScreen>
   );
 }
