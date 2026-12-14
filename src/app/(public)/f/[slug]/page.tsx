@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { SearchX, WifiOff } from "lucide-react";
+import { WifiOff, Lock } from "lucide-react";
 
 import { AlreadyRespondedState } from "@/components/respondent/already-responded-state";
 import { ClosedFormState } from "@/components/respondent/closed-form-state";
@@ -96,17 +96,28 @@ export default function RespondentFormPage() {
           <PublicFormSkeleton />
         )}
 
+        {/* GET /forms/share/{slug} only returns PUBLISHED forms: a closed
+            form and a mistyped link both come back as the same 404
+            ("Published form not found"). The message has to be true for
+            both, so it leads with closing — the usual reason a link that
+            used to work stops. Once the API returns closed forms, they
+            show <ClosedFormState> below instead. */}
         {state.kind === "not-found" && (
-          <FormStateScreen
-            tone="neutral"
-            icon={<SearchX className="h-8 w-8" aria-hidden="true" />}
-            title="We could not find this form."
-          >
+          <div className="mx-auto flex max-w-lg flex-col items-center gap-4 px-4 py-14 text-center sm:py-20">
+            <span className="flex h-18 w-18 items-center justify-center rounded-3xl bg-amber-50 text-amber-500">
+              <Lock className="h-8 w-8" aria-hidden="true" />
+            </span>
+
+            <h1 className="text-[26px] font-semibold tracking-tight text-slate-900 sm:text-[32px]">
+              This form isn&rsquo;t accepting responses.
+            </h1>
+
             <p className="text-base text-slate-500">
-              Check the link with the person who shared it. It may have been
-              mistyped, or the form may have been removed.
+              It may have closed and stopped accepting responses, or the link may
+              be incorrect. Contact the person who shared it with you if you think
+              it should be open.
             </p>
-          </FormStateScreen>
+          </div>
         )}
 
         {state.kind === "error" && (

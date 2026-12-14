@@ -3,6 +3,7 @@ import { ApiError, apiDownload, apiRequest } from "@/lib/api-client";
 import {
   completedFormFromApi,
   formFromApi,
+  formStatusToApi,
   formToApi,
   questionToApi,
   ownResponsesFromApi,
@@ -204,6 +205,40 @@ export async function publishForm(id: string): Promise<Form> {
   return (await getFormById(id))!;
 }
 
+/**
+ * PATCH /forms/{id}/status — closes or reopens a form.
+ * The API only allows PUBLISHED → CLOSED and CLOSED → PUBLISHED
+ * (anything else is a 400). Drafts go live through publishForm instead.
+ */
+export async function setFormStatus(id: string, status: "published" | "closed"): Promise<Form> {
+  if (USE_MOCK_API) return mock.setFormStatus(id, status);
+  await apiRequest(`/forms/${id}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: formStatusToApi(status) }),
+  });
+  const updated = await getFormById(id);
+  if (!updated) throw new ApiError("Form not found", 404);
+  return updated;
+}
+
+/**
+ * PATCH /forms/{id} with only `settings`, deadline removed.
+ * Once a form has responses the API lets only the title and the deadline
+ * change, so we send nothing else — formToApi's full body (with `type`)
+ * would be rejected. Other settings are sent back unchanged.
+ */
+export async function clearFormDeadline(form: Form): Promise<void> {
+  if (USE_MOCK_API) {
+    await mock.updateForm(form.form_id, { settings: { ...form.settings, deadline: null } });
+    return;
+  }
+  const { settings } = formToApi({ ...form, settings: { ...form.settings, deadline: null } });
+  await apiRequest(`/forms/${form.form_id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ settings }),
+  });
+}
+
 /* ---------- Public form + responses ---------- */
 
 /** GET /forms/share/{slug} — public; includes the ordered questions. */
@@ -225,6 +260,11 @@ export function formIdentifiesRespondent(settings: Form["settings"]): boolean {
   return !settings.anonymous || settings.one_response;
 }
 
+/** True once the deadline day has fully passed (local time). */
+export function deadlineHasPassed(settings: Form["settings"]): boolean {
+  const { deadline } = settings;
+  return Boolean(deadline && new Date(`${deadline}T23:59:59`) < new Date());
+}
 /**
  * GET /forms/{id}/my-status: can the signed-in person answer this form, and
  * what may they see? Works for every role. Asked before the questions are
@@ -246,9 +286,7 @@ export async function getMyStatus(formId: string): Promise<RespondentStatus | nu
 
 /** Closed by status, or the deadline day has fully passed. */
 export function isFormClosed(form: Form): boolean {
-  if (form.status === "closed") return true;
-  const { deadline } = form.settings;
-  return Boolean(deadline && new Date(`${deadline}T23:59:59`) < new Date());
+  return form.status === "closed" || deadlineHasPassed(form.settings);
 }
 
 /*
