@@ -37,7 +37,7 @@ export interface ApiFormSettings {
   one_response?: boolean;
   deadline?: string | null; // ISO date-time
   thankYouMessage?: string;
-  /** ⚠️ PROPOSED: what respondents may see after submitting. */
+  /** What respondents may see after submitting (both default off). */
   showOwnAnswers?: boolean;
   showResultsToRespondents?: boolean;
   [key: string]: unknown; // keep anything else the backend stores
@@ -64,7 +64,7 @@ export interface ApiForm {
 
 export interface ApiQuestionConfig {
   maxLength?: number;
-  /** Short text only. ⚠️ PROPOSED: the API should validate it too. */
+  /** Short text only; the API validates the email format too. */
   format?: "email";
   placeholder?: string;
   options?: string[];
@@ -91,7 +91,7 @@ export interface ApiResponse {
   formId: string;
   submittedAt: string;
   answers: { questionId: string; value: unknown }[];
-  /** ⚠️ PROPOSED: who sent it, on non-anonymous forms only. */
+  /** Who sent it; always null on anonymous forms. */
   respondent?: { id?: string; name?: string | null; email?: string | null } | null;
   respondentId?: string | null;
 }
