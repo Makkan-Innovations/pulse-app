@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useShareLink } from "@/hooks/use-share-link";
+import { ApiError } from "@/lib/api-client";
 import { exportResponses, type ExportFormat } from "@/lib/forms-api";
 import type { Form } from "@/types/form";
 
@@ -21,6 +22,7 @@ const secondaryButton =
 export function ResultsHeader({ form, responseCount }: { form: Form; responseCount: number }) {
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [exported, setExported] = useState<string | null>(null);
 
   const isPublished = form.status === "published";
   const { status: linkStatus, copied, copy } = useShareLink(form, isPublished);
@@ -33,12 +35,15 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
     : null;
 
   async function handleExport(format: ExportFormat) {
+    const label = format === "csv" ? "CSV" : "Excel";
     setExporting(format);
     setMessage(null);
+    setExported(null);
     try {
       await exportResponses(form.form_id, form.title, format);
-    } catch {
-      setMessage(`${format === "csv" ? "CSV" : "Excel"} export failed. Try again.`);
+      setExported(`${label} file with ${responseCount} ${responseCount === 1 ? "response" : "responses"} downloaded.`);
+    } catch (err) {
+      setMessage(exportErrorMessage(label, err));
     } finally {
       setExporting(null);
     }
@@ -46,6 +51,7 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
 
   async function handleCopy() {
     setMessage(null);
+    setExported(null);
     const ok = await copy();
     if (!ok) setMessage("Could not copy the link. Open Share to copy it by hand.");
   }
@@ -79,7 +85,7 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
                 {exporting ? "Exporting…" : "Export"}
                 <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuItem onClick={() => handleExport("csv")}>
                   <FileText aria-hidden="true" />
                   CSV (.csv)
@@ -88,6 +94,13 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
                   <FileSpreadsheet aria-hidden="true" />
                   Excel (.xlsx)
                 </DropdownMenuItem>
+                {/* What the file contains, so owners know before sharing it */}
+                <p className="border-t border-slate-100 px-2 pt-2 pb-1 text-xs leading-relaxed text-slate-500">
+                  One row per response: submission time, then one column per question.{" "}
+                  {form.settings.anonymous
+                    ? "Anonymous form: no names or emails are included."
+                    : "Includes each respondent’s name and email."}
+                </p>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -111,8 +124,8 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
         </div>
 
         {/* Announced to screen readers; also confirms the copy for them */}
-        <p role="status" className="sr-only">
-          {copied ? "Share link copied to clipboard" : ""}
+        <p role="status" className={exported ? "text-xs font-medium text-green-700" : "sr-only"}>
+          {exported ?? (copied ? "Share link copied to clipboard" : "")}
         </p>
         {message && (
           <p role="alert" className="text-xs font-medium text-red-600">
@@ -122,4 +135,13 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
       </div>
     </header>
   );
+}
+
+function exportErrorMessage(label: string, err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 0) return `${label} export failed: could not reach the server. Check your connection and try again.`;
+    if (err.status === 403) return "You do not have permission to export these responses.";
+    if (err.status === 404) return `${label} export is not available for this form.`;
+  }
+  return `${label} export failed. Try again.`;
 }
