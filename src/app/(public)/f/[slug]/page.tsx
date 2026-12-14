@@ -146,7 +146,7 @@ export default function RespondentFormPage() {
                   href="/forms"
                   className="inline-flex h-11 items-center justify-center rounded-xl bg-[#050d63] px-5 text-sm font-semibold text-white transition hover:bg-[#0a1580]"
                 >
-                  Back to available forms
+                  Back to my forms
                 </Link>
               </div>
             )}
