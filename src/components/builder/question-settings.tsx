@@ -196,6 +196,7 @@ export function SettingsPanel({
           onSettingsChange({
             anonymous: value,
             one_response: value ? false : settings.one_response,
+            show_own_answers: value ? false : settings.show_own_answers,
           })
         }
       >
@@ -228,6 +229,32 @@ export function SettingsPanel({
           : settings.one_response
             ? "Each person can submit once. A second try is refused with a message saying they have already answered."
             : "People can submit more than once — useful for logs or repeated check-ins."}
+      </SettingRow>
+
+      {/* What respondents can see after submitting */}
+      <SettingRow
+        id="setting-show-own-answers"
+        label="Respondents can see their answers"
+        checked={Boolean(settings.show_own_answers) && !settings.anonymous}
+        disabled={settings.anonymous}
+        onChange={(value) => onSettingsChange({ show_own_answers: value })}
+      >
+        {settings.anonymous
+          ? "Not available while answers are anonymous: responses are not linked to an account."
+          : settings.show_own_answers
+            ? "After submitting, each person can look back at the answers they gave."
+            : "People only see a confirmation that they submitted, not their answers."}
+      </SettingRow>
+
+      <SettingRow
+        id="setting-show-results"
+        label="Share results with respondents"
+        checked={Boolean(settings.show_results_to_respondents)}
+        onChange={(value) => onSettingsChange({ show_results_to_respondents: value })}
+      >
+        {settings.show_results_to_respondents
+          ? "People who responded can see the overall results (charts and totals, never other people’s individual answers)."
+          : "Results stay private to you and admins."}
       </SettingRow>
 
       {/* Deadline */}

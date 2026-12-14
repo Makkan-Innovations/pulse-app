@@ -191,6 +191,7 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
     return (
       <AlreadyRespondedState
         formTitle={form.title}
+        settings={form.settings}
         showBackLink={!embed && user?.role?.toLowerCase() === "respondent"}
       />
     );

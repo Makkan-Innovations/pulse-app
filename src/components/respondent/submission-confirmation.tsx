@@ -1,15 +1,21 @@
 import { Check } from "lucide-react";
 
+import { RespondentAccessNote } from "@/components/respondent/respondent-access-note";
+import type { FormSettings } from "@/types/form";
+
 export function SubmissionConfirmation({
   formTitle,
   submittedAt,
   anonymous,
   thankYouMessage,
+  settings,
 }: {
   formTitle: string;
   submittedAt: string;
   anonymous: boolean;
   thankYouMessage?: string;
+  /** When given, tells them what they will be able to see afterwards. */
+  settings?: FormSettings;
 }) {
   const date = new Date(submittedAt).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -35,6 +41,7 @@ export function SubmissionConfirmation({
       <span className="rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-600">
         {formTitle} · submitted {date}
       </span>
+      {settings && <RespondentAccessNote settings={settings} />}
     </div>
   );
 }

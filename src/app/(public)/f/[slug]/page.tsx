@@ -118,7 +118,11 @@ export default function RespondentFormPage() {
         )}
 
         {state.kind === "already-responded" && (
-          <AlreadyRespondedState formTitle={state.form.title} showBackLink={isRespondent} />
+          <AlreadyRespondedState
+            formTitle={state.form.title}
+            settings={state.form.settings}
+            showBackLink={isRespondent}
+          />
         )}
 
         {state.kind === "open" && !holdQuestions && (
@@ -139,6 +143,7 @@ export default function RespondentFormPage() {
               submittedAt={state.response.submitted_at}
               anonymous={state.form.settings.anonymous}
               thankYouMessage={state.form.settings.thank_you_message}
+              settings={state.form.settings}
             />
             {isRespondent && (
               <div className="pb-12 text-center">

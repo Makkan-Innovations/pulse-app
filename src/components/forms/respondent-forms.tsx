@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CircleCheck, FileText } from "lucide-react";
 
+import { respondentAccessSummary } from "@/components/respondent/respondent-access-note";
 import { getAvailableForms, isFormClosed } from "@/lib/forms-api";
 import type { Form } from "@/types/form";
 
@@ -173,6 +174,9 @@ function FormCard({ form, completed }: { form: Form; completed: boolean }) {
         <h3 className="mt-4 break-words text-lg font-semibold text-slate-900">{form.title}</h3>
         {form.description && (
           <p className="mt-1 line-clamp-2 break-words text-sm text-slate-500">{form.description}</p>
+        )}
+        {completed && (
+          <p className="mt-2 text-xs font-medium text-slate-500">{respondentAccessSummary(form.settings)}</p>
         )}
         <span className="mt-auto inline-flex items-center gap-2 pt-4 text-sm font-semibold text-[#050d63]">
           {action}

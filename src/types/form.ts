@@ -15,6 +15,13 @@ export interface FormSettings {
   anonymous: boolean;
   one_response: boolean;
   deadline: string | null; // "YYYY-MM-DD"
+  /**
+   * Respondents may see their own submitted answers afterwards.
+   * Always false on anonymous forms: there is no account to tie them to.
+   */
+  show_own_answers?: boolean;
+  /** Respondents may see the form's overall results after responding. */
+  show_results_to_respondents?: boolean;
   /** Shown on the confirmation screen after submitting */
   thank_you_message?: string;
   invitation_send_mode?: InvitationSendMode;

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 
+import { RespondentAccessNote } from "@/components/respondent/respondent-access-note";
+import type { FormSettings } from "@/types/form";
+
 /**
  * Shown instead of the questions when a one-response-per-person form has
  * already been answered by the signed-in person. Detected before the form
@@ -9,9 +12,11 @@ import { CircleCheck } from "lucide-react";
  */
 export function AlreadyRespondedState({
   formTitle,
+  settings,
   showBackLink,
 }: {
   formTitle: string;
+  settings: FormSettings;
   /** Respondents get a way back to their forms list. */
   showBackLink: boolean;
 }) {
@@ -33,6 +38,7 @@ export function AlreadyRespondedState({
       <span className="max-w-full break-words rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-600">
         {formTitle}
       </span>
+      <RespondentAccessNote settings={settings} />
       {showBackLink && (
         <Link
           href="/forms"

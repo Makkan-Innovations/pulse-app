@@ -32,6 +32,9 @@ export interface ApiFormSettings {
   one_response?: boolean;
   deadline?: string | null; // ISO date-time
   thankYouMessage?: string;
+  /** ⚠️ PROPOSED: what respondents may see after submitting. */
+  showOwnAnswers?: boolean;
+  showResultsToRespondents?: boolean;
   [key: string]: unknown; // keep anything else the backend stores
 }
 
@@ -208,6 +211,8 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
       one_response: s.one_response ?? false,
       deadline: s.deadline ? isoToLocalDate(s.deadline) : null,
       thank_you_message: s.thankYouMessage,
+      show_own_answers: s.showOwnAnswers === true && !(s.allowAnonymous ?? false),
+      show_results_to_respondents: s.showResultsToRespondents === true,
       invitation_send_mode: s.invitation_send_mode === "on_publish" ? "on_publish" : "manual",
       invitation_recipient_mode: s.invitation_recipient_mode === "selected" ? "selected" : "all_active",
       invitation_recipient_ids: Array.isArray(s.invitation_recipient_ids)
@@ -230,6 +235,8 @@ export function formToApi(form: Form) {
     one_response: form.settings.one_response,
     deadline: form.settings.deadline ? localDateToIso(form.settings.deadline) : null,
   };
+  settings.showOwnAnswers = !form.settings.anonymous && (form.settings.show_own_answers ?? false);
+  settings.showResultsToRespondents = form.settings.show_results_to_respondents ?? false;
   if (form.settings.thank_you_message) {
     settings.thankYouMessage = form.settings.thank_you_message;
   }
