@@ -96,10 +96,10 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
                 </DropdownMenuItem>
                 {/* What the file contains, so owners know before sharing it */}
                 <p className="border-t border-slate-100 px-2 pt-2 pb-1 text-xs leading-relaxed text-slate-500">
-                  One row per response: submission time, then one column per question.{" "}
-                  {form.settings.anonymous
-                    ? "Anonymous form: no names or emails are included."
-                    : "Includes each respondent’s name and email."}
+                  One row per response, oldest first: submission time
+                  {form.settings.anonymous ? "" : ", respondent name and email"}, then one column per
+                  question. Files appear as name and link.
+                  {form.settings.anonymous && " Anonymous form: no names or emails are included."}
                 </p>
               </DropdownMenuContent>
             </DropdownMenu>

@@ -253,8 +253,10 @@ export function SettingsPanel({
         onChange={(value) => onSettingsChange({ show_results_to_respondents: value })}
       >
         {settings.show_results_to_respondents
-          ? "People who responded can see the overall results (charts and totals, never other people’s individual answers)."
-          : "Results stay private to you and admins."}
+          ? settings.anonymous
+            ? "Anyone with the link can see the overall totals: an anonymous form cannot check who responded. Written answers, files and names are never shared."
+            : "People who responded can see the overall totals. Written answers, files and names are never shared."
+          : "Results stay private to you and admins. You can change this at any time, even after responses come in."}
       </SettingRow>
 
       {/* Deadline */}
