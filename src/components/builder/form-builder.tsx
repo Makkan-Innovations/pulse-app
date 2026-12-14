@@ -424,15 +424,9 @@ export function FormBuilder({
                   onChange={(patch: Partial<FormQuestion>) =>
                     updateQuestion(question.id, patch)
                   }
-                  onConfigChange={(patch: {
-                    min?: number;
-                    max?: number;
-                    options?: string[];
-                    max_length?: number;
-                    max_file_size_mb?: number;
-                    allowed_file_types?: string[];
-                    allow_multiple_answers?: boolean;
-                  }) => updateConfig(question.id, patch)}
+                  onConfigChange={(patch: NonNullable<FormQuestion["config"]>) =>
+                    updateConfig(question.id, patch)
+                  }
                   onDelete={() => deleteQuestion(question.id)}
                 />
               </div>

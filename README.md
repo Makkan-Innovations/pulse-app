@@ -316,6 +316,26 @@ described at the top of its file; when the backend ships, update that file only.
 | Change a user's role | `PATCH /users/{id}` | `src/lib/admin-api.ts` | "Not available yet" message |
 | Password reset | `/auth/forgot-password`, `/auth/verify-reset-code`, `/auth/reset-password` | `src/lib/auth-api.ts` | Page says reset isn't available yet (mock mode: code `123456`) |
 
+### Form review follow-ups (respondent state, identity, exports)
+
+The frontend now handles the review's states; the backend must agree, and
+stays the final authority on eligibility, permissions and data.
+
+| Need | Contract the frontend uses | File | Until it ships |
+| --- | --- | --- | --- |
+| Already responded, before the form renders | `GET /forms/available` items carry `hasResponded` for the signed-in user (existing). A dedicated `GET /forms/{id}/my-status` would also cover creators/admins answering forms | `src/lib/forms-api.ts` (`getMyResponseStatus`) | Unknown → form is shown; a **409** on submit shows the same "already responded" screen |
+| Duplicate submissions | `POST /forms/{id}/responses` returns **409** for a second response to a one-response form | `respondent-form.tsx` | Required: the frontend check is UX only |
+| Email answers | Question `config.format: "email"`; the API validates the format again | `src/lib/api-mappers.ts` | Validated in the browser only |
+| Completed forms on the dashboard | `GET /forms/available` keeps answered forms (with `hasResponded: true`). Ideally it also keeps closed forms the user answered | `respondent-forms.tsx` | Completed forms drop off once closed |
+| What respondents may see | Form settings `showOwnAnswers`, `showResultsToRespondents` (stored in `settings`). Viewing needs `GET /forms/{id}/responses/mine` and a respondent-safe results endpoint, both permission-checked | `respondent-access-note.tsx` | Respondents are told what is allowed and that nothing is published yet |
+| Respondent details | Responses include `respondent: { id, name, email }` on non-anonymous forms only; never on anonymous forms | `response-detail-sheet.tsx` | "Respondent details are not available" |
+| Exports | One row per response: submission time, respondent name/email (non-anonymous only), one column per question in form order | `results-header.tsx` | Menu describes this contract |
+
+**Anonymity rule.** On an anonymous form no account is attached to a
+response, and one-response-per-person is switched off (it needs an account
+to check against). Pulse does not use an email answer to enforce one
+response; if a form asks for an email, the form says the owner will see it.
+
 Known backend issue: `GET /forms/{id}/responses/summary` returns 0 for every
 multiple-choice option, so the results page computes its charts from the
 responses list instead.

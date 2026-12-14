@@ -32,6 +32,9 @@ export interface ApiFormSettings {
   one_response?: boolean;
   deadline?: string | null; // ISO date-time
   thankYouMessage?: string;
+  /** ⚠️ PROPOSED: what respondents may see after submitting. */
+  showOwnAnswers?: boolean;
+  showResultsToRespondents?: boolean;
   [key: string]: unknown; // keep anything else the backend stores
 }
 
@@ -56,6 +59,8 @@ export interface ApiForm {
 
 export interface ApiQuestionConfig {
   maxLength?: number;
+  /** Short text only. ⚠️ PROPOSED: the API should validate it too. */
+  format?: "email";
   placeholder?: string;
   options?: string[];
   allowMultiple?: boolean;
@@ -81,6 +86,9 @@ export interface ApiResponse {
   formId: string;
   submittedAt: string;
   answers: { questionId: string; value: unknown }[];
+  /** ⚠️ PROPOSED: who sent it, on non-anonymous forms only. */
+  respondent?: { id?: string; name?: string | null; email?: string | null } | null;
+  respondentId?: string | null;
 }
 
 export interface ApiPage<T> {
@@ -130,6 +138,7 @@ export function questionFromApi(q: ApiQuestion): FormQuestion {
   const c = q.config ?? {};
   const config: FormQuestion["config"] = {};
   if (c.maxLength !== undefined) config.max_length = c.maxLength;
+  if (c.format === "email") config.input_format = "email";
   if (c.options) config.options = c.options;
   if (c.allowMultiple !== undefined) config.allow_multiple_answers = c.allowMultiple;
   if (c.min !== undefined) config.min = c.min;
@@ -154,6 +163,9 @@ export function questionToApi(q: FormQuestion) {
 
   switch (q.type) {
     case "short_text":
+      if (c.max_length) config.maxLength = c.max_length;
+      if (c.input_format === "email") config.format = "email";
+      break;
     case "long_text":
       if (c.max_length) config.maxLength = c.max_length;
       break;
@@ -202,6 +214,8 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
       one_response: s.one_response ?? false,
       deadline: s.deadline ? isoToLocalDate(s.deadline) : null,
       thank_you_message: s.thankYouMessage,
+      show_own_answers: s.showOwnAnswers === true && !(s.allowAnonymous ?? false),
+      show_results_to_respondents: s.showResultsToRespondents === true,
       invitation_send_mode: s.invitation_send_mode === "on_publish" ? "on_publish" : "manual",
       invitation_recipient_mode: s.invitation_recipient_mode === "selected" ? "selected" : "all_active",
       invitation_recipient_ids: Array.isArray(s.invitation_recipient_ids)
@@ -224,6 +238,8 @@ export function formToApi(form: Form) {
     one_response: form.settings.one_response,
     deadline: form.settings.deadline ? localDateToIso(form.settings.deadline) : null,
   };
+  settings.showOwnAnswers = !form.settings.anonymous && (form.settings.show_own_answers ?? false);
+  settings.showResultsToRespondents = form.settings.show_results_to_respondents ?? false;
   if (form.settings.thank_you_message) {
     settings.thankYouMessage = form.settings.thank_you_message;
   }
@@ -242,7 +258,17 @@ export function formToApi(form: Form) {
 /* ---------- Responses ---------- */
 
 export function responseFromApi(r: ApiResponse): FormResponse {
+  const who = r.respondent;
+  const respondent =
+    who || r.respondentId
+      ? {
+          id: who?.id ?? r.respondentId ?? undefined,
+          name: who?.name ?? undefined,
+          email: who?.email ?? undefined,
+        }
+      : undefined;
   return {
+    respondent,
     id: r.id,
     form_id: r.formId,
     submitted_at: r.submittedAt,

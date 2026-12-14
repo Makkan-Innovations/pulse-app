@@ -15,6 +15,13 @@ export interface FormSettings {
   anonymous: boolean;
   one_response: boolean;
   deadline: string | null; // "YYYY-MM-DD"
+  /**
+   * Respondents may see their own submitted answers afterwards.
+   * Always false on anonymous forms: there is no account to tie them to.
+   */
+  show_own_answers?: boolean;
+  /** Respondents may see the form's overall results after responding. */
+  show_results_to_respondents?: boolean;
   /** Shown on the confirmation screen after submitting */
   thank_you_message?: string;
   invitation_send_mode?: InvitationSendMode;
@@ -33,6 +40,8 @@ export interface FormQuestion {
     max?: number;
     options?: string[];
     max_length?: number;
+    /** Short text only: "email" checks the answer is an email address. */
+    input_format?: "email";
     max_file_size_mb?: number;
     allowed_file_types?: string[];
     allow_multiple_answers?: boolean;
@@ -87,9 +96,17 @@ export interface SubmitAnswer {
   value: Exclude<AnswerValue, null>;
 }
 
+/** Who sent a response. Only ever present on non-anonymous forms. */
+export interface ResponseRespondent {
+  id?: string;
+  name?: string;
+  email?: string;
+}
+
 export interface FormResponse {
   id: string;
   form_id: string;
   submitted_at: string; // ISO date
   answers: SubmitAnswer[];
+  respondent?: ResponseRespondent;
 }

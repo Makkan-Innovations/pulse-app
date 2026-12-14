@@ -40,7 +40,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const isAdmin = role === "admin";
   const isRespondent = role === "respondent";
   const items = isRespondent
-    ? [{ label: "Available forms", href: "/forms" }]
+    ? [{ label: "My forms", href: "/forms" }]
     : isAdmin
       ? [...navItems, adminItem]
       : navItems;
