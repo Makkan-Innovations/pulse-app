@@ -201,11 +201,34 @@ export async function duplicateForm(id: string): Promise<Form> {
   return createForm(copyOfForm(original));
 }
 
-/** DELETE /forms/{id} (soft delete: responses are kept) */
+/** DELETE /forms/{id} (soft delete: the form can be restored) */
 export async function deleteForm(id: string): Promise<boolean> {
   if (USE_MOCK_API) return mock.deleteForm(id);
   await apiRequest(`/forms/${id}`, { method: "DELETE" });
   return true;
+}
+
+/**
+ * GET /forms/deleted: soft-deleted forms, most recently deleted first.
+ * Creators get their own; admins get everyone's. Same fields as GET /forms
+ * plus deleted_at.
+ */
+export async function getDeletedForms(): Promise<Form[]> {
+  if (USE_MOCK_API) return mock.getDeletedForms();
+  const forms = await apiRequest<ApiForm[]>("/forms/deleted");
+  return forms.map((f) => formFromApi(f));
+}
+
+/**
+ * POST /forms/{id}/restore: undoes a delete and returns the form, with
+ * its counts, ready to go back into the forms list. Questions, responses
+ * and status are unchanged, so a published form is live again at once.
+ * 404 = nothing to restore (already restored, or not this user's).
+ */
+export async function restoreForm(id: string): Promise<Form> {
+  if (USE_MOCK_API) return mock.restoreForm(id);
+  const form = await apiRequest<ApiForm>(`/forms/${id}/restore`, { method: "POST" });
+  return formFromApi(form);
 }
 
 /**
