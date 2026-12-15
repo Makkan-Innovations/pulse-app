@@ -3,12 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CopyPlus, Loader2, Trash2, X } from "lucide-react";
+import { CopyPlus, Loader2, Trash2, X } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
-import { duplicateForm, getForms, isFormClosed, PartialSaveError, restoreForm } from "@/lib/forms-api";
+import { copyOfForm } from "@/lib/form-defaults";
+import { duplicateForm, getForms, isFormClosed, PartialSaveError } from "@/lib/forms-api";
 import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
-import { DeletedForms } from "@/components/forms/deleted-forms";
-import { restoreErrorMessage } from "@/components/forms/restore-form-dialog";
 import { EmptyFormsState } from "@/components/forms/empty-forms-state"; // NEW
 import { RespondentForms } from "@/components/forms/respondent-forms";
 import { useAuth } from "@/components/auth-provider";
@@ -35,22 +34,6 @@ function duplicateErrorMessage(err: unknown): string {
   return "Could not duplicate the form. Please try again.";
 }
 
-/** The message above the table after a delete or a restore. */
-type Notice = {
-  tone: "success" | "error";
-  text: string;
-  /** After a delete: the form Undo brings back */
-  undoFormId?: string;
-  /** After a restore: where "Open it" goes */
-  href?: string;
-};
-
-/** Where a restored form opens: drafts in the builder, closed forms at their results. */
-function formHref(form: Form): string {
-  if (displayStatus(form) === "closed") return `/forms/${form.form_id}/results`;
-  return `/forms/${form.form_id}`;
-}
-
 function CreatorFormsPage() {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -65,13 +48,8 @@ function CreatorFormsPage() {
 
   // The form whose "Delete" was clicked (null = dialog closed)
   const [formToDelete, setFormToDelete] = useState<Form | null>(null);
-  // "Recently deleted" shows soft-deleted forms that can be restored
-  const [view, setView] = useState<"forms" | "deleted">("forms");
-  // "“X” was deleted." / "“X” was restored." shown above the table
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [isUndoing, setIsUndoing] = useState(false);
-  // Bumped to load the forms list again
-  const [reloadKey, setReloadKey] = useState(0);
+  // "“X” was deleted." shown above the table after a delete
+  const [notice, setNotice] = useState<string | null>(null);
   // After a delete the row (and its Delete button) is gone, so focus
   // can't return there. Send it to the notice instead.
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -120,46 +98,8 @@ function CreatorFormsPage() {
     const title = forms.find((f) => f.form_id === formId)?.title.trim() || "Untitled form";
     justDeletedRef.current = true;
     setForms((prev) => prev.filter((f) => f.form_id !== formId));
-    setNotice({ tone: "success", text: `“${title}” was deleted.`, undoFormId: formId });
+    setNotice(`“${title}” was deleted.`);
     setFormToDelete(null);
-  }
-
-  /** Puts a restored form back in the list, newest first like GET /forms. */
-  function handleRestored(form: Form) {
-    const title = form.title.trim() || "Untitled form";
-    setForms((prev) =>
-      [form, ...prev.filter((f) => f.form_id !== form.form_id)].sort((a, b) =>
-        (b.created_at ?? "").localeCompare(a.created_at ?? ""),
-      ),
-    );
-    setNotice({ tone: "success", text: `“${title}” was restored.`, href: formHref(form) });
-  }
-
-  /** Restore asked for a form that isn't deleted any more: refresh the list to show it. */
-  function handleAlreadyRestored() {
-    setNotice({ tone: "success", text: "This form was already restored." });
-    setReloadKey((k) => k + 1);
-  }
-
-  async function handleUndo(formId: string) {
-    setIsUndoing(true);
-    try {
-      handleRestored(await restoreForm(formId));
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        handleAlreadyRestored();
-      } else {
-        setNotice({ tone: "error", text: restoreErrorMessage(err), undoFormId: formId });
-      }
-    } finally {
-      setIsUndoing(false);
-    }
-  }
-
-  function showView(next: "forms" | "deleted") {
-    setNotice(null);
-    setDuplicateError(null);
-    setView(next);
   }
 
   // Fetch forms when the page loads
@@ -179,7 +119,7 @@ function CreatorFormsPage() {
     }
 
     loadForms();
-  }, [reloadKey]);
+  }, []);
 
   // Filter forms based on search and selected status
   const filteredForms = useMemo(() => {
@@ -210,44 +150,20 @@ function CreatorFormsPage() {
       {/* Page header */}
       <header className="flex flex-col gap-4 border-b border-slate-200 bg-white px-4 sm:px-8 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          {view === "deleted" && (
-            <button
-              type="button"
-              onClick={() => showView("forms")}
-              className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              All forms
-            </button>
-          )}
           <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-slate-900 outline-none">
-            {view === "deleted" ? "Recently deleted" : "Forms"}
+            Forms
           </h1>
-          {view === "forms" && (
-            <p className="mt-1 text-sm text-slate-500">
-              Everything your team is collecting.
-            </p>
-          )}
+          <p className="mt-1 text-sm text-slate-500">
+            Everything your team is collecting.
+          </p>
         </div>
 
-        {view === "forms" && (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => showView("deleted")}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              Recently deleted
-            </button>
-            <Link
-              href="/forms/new"
-              className="inline-flex h-11 items-center justify-center rounded-xl bg-[#050d63] px-5 text-sm font-semibold text-white transition hover:bg-[#0a1580]"
-            >
-              New form
-            </Link>
-          </div>
-        )}
+        <Link
+          href="/forms/new"
+          className="inline-flex h-11 items-center justify-center rounded-xl bg-[#050d63] px-5 text-sm font-semibold text-white transition hover:bg-[#0a1580]"
+        >
+          New form
+        </Link>
       </header>
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-8">
@@ -257,44 +173,18 @@ function CreatorFormsPage() {
             <div
               ref={noticeRef}
               tabIndex={-1}
-              className={`mb-4 flex items-center justify-between gap-3 rounded-xl border py-2 pr-2 pl-4 text-sm font-medium outline-none ${
-                notice.tone === "error"
-                  ? "border-red-200 bg-red-50 text-red-700"
-                  : "border-green-200 bg-green-50 text-green-800"
-              }`}
+              className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 py-2 pr-2 pl-4 text-sm font-medium text-green-800 outline-none"
             >
-              <p>
-                {notice.text}
-                {notice.href && (
-                  <>
-                    {" "}
-                    <Link href={notice.href} className="font-semibold underline">
-                      Open it
-                    </Link>
-                  </>
-                )}
-              </p>
-              <div className="flex shrink-0 items-center gap-1">
-                {notice.undoFormId && (
-                  <button
-                    type="button"
-                    onClick={() => handleUndo(notice.undoFormId!)}
-                    disabled={isUndoing}
-                    className="inline-flex h-8 items-center rounded-lg px-3 font-semibold underline transition hover:bg-black/5 disabled:opacity-60"
-                  >
-                    {isUndoing ? "Restoring…" : notice.tone === "error" ? "Try again" : "Undo"}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={dismissNotice}
-                  aria-label="Dismiss message"
-                  title="Dismiss"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg transition hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/40"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
+              <p>{notice}</p>
+              <button
+                type="button"
+                onClick={dismissNotice}
+                aria-label="Dismiss message"
+                title="Dismiss"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-green-800 transition hover:bg-green-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
           )}
         </div>
@@ -324,9 +214,8 @@ function CreatorFormsPage() {
           </div>
         )}
 
-        {view === "deleted" ? (
-          <DeletedForms onRestored={handleRestored} onAlreadyRestored={handleAlreadyRestored} />
-        ) : /* empty state replaces the filters and table */ hasNoForms ? (
+        {/* NEW: empty state replaces the filters and table */}
+        {hasNoForms ? (
           <EmptyFormsState />
         ) : (
           <>
