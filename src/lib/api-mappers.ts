@@ -53,6 +53,8 @@ export interface ApiForm {
   settings: ApiFormSettings | null;
   version: number;
   createdAt?: string;
+  /** Set on soft-deleted forms (GET /forms/deleted). */
+  deletedAt?: string | null;
   /** Total submitted responses, supplied by the forms list endpoint. */
   responseCount?: number;
   /** Number of questions, supplied by the forms list endpoint. */
@@ -235,6 +237,7 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
     questions: ordered.map(questionFromApi),
     share_slug: api.slug ?? undefined,
     created_at: api.createdAt,
+    deleted_at: api.deletedAt ?? undefined,
     response_count: api.responseCount,
     question_count: api.questionCount,
     has_responded: api.hasResponded,
