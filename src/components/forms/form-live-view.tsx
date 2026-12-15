@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Lock, Mail } from "lucide-react";
 
+import { DeadlineDialog } from "@/components/forms/deadline-dialog";
 import { FormStatusDialog } from "@/components/forms/form-status-dialog";
 import { Badge } from "@/components/ui/badge";
 import { useShareLink } from "@/hooks/use-share-link";
@@ -30,6 +31,10 @@ export function FormLiveView({ form }: { form: Form }) {
   const { shareLink, status, copied, copy } = useShareLink(form);
   // Open while the "Close form?" confirmation is showing
   const [confirmingClose, setConfirmingClose] = useState(false);
+  // The deadline can change here (Change deadline), so keep the latest
+  const [deadline, setDeadline] = useState(form.settings.deadline);
+  const [editingDeadline, setEditingDeadline] = useState(false);
+  const [deadlineNotice, setDeadlineNotice] = useState<string | null>(null);
   const displayLink =
     status === "ready"
       ? shareLink.replace(/^https?:\/\//, "")
@@ -62,7 +67,7 @@ export function FormLiveView({ form }: { form: Form }) {
     }
   }
 
-  const { deadline, anonymous } = form.settings;
+  const { anonymous } = form.settings;
 
   return (
     <main className="w-full flex-1">
@@ -197,7 +202,19 @@ export function FormLiveView({ form }: { form: Form }) {
           </div>
 
           <div className={infoCard}>
-            <p className={infoLabel}>Closes on</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className={infoLabel}>Closes on</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeadlineNotice(null);
+                  setEditingDeadline(true);
+                }}
+                className="text-xs font-semibold text-[#050d63] hover:underline"
+              >
+                Change<span className="sr-only"> deadline</span>
+              </button>
+            </div>
             <p className="mt-2 text-lg font-semibold text-slate-900">
               {deadline ? formatDate(deadline) : "No deadline"}
             </p>
@@ -205,6 +222,9 @@ export function FormLiveView({ form }: { form: Form }) {
               {deadline
                 ? "Responses stop automatically — or close it sooner above"
                 : "Stays open until you close it (button above)"}
+            </p>
+            <p role="status" className="mt-1 text-xs font-medium text-green-700">
+              {deadlineNotice ?? ""}
             </p>
           </div>
 
@@ -221,6 +241,20 @@ export function FormLiveView({ form }: { form: Form }) {
           </div>
         </div>
       </div>
+
+      <DeadlineDialog
+        form={editingDeadline ? { ...form, settings: { ...form.settings, deadline } } : null}
+        onClose={() => setEditingDeadline(false)}
+        onChanged={(updated) => {
+          setDeadline(updated.settings.deadline);
+          setEditingDeadline(false);
+          setDeadlineNotice(
+            updated.settings.deadline
+              ? `Deadline changed to ${formatDate(updated.settings.deadline)}.`
+              : "Deadline removed. The form stays open until you close it.",
+          );
+        }}
+      />
 
       <FormStatusDialog
         form={confirmingClose ? form : null}

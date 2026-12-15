@@ -236,21 +236,39 @@ export async function setFormStatus(id: string, status: "published" | "closed"):
 }
 
 /**
- * PATCH /forms/{id} with only `settings`, deadline removed.
- * Once a form has responses the API lets only the title and the deadline
- * change, so we send nothing else — formToApi's full body (with `type`)
- * would be rejected. Other settings are sent back unchanged.
+ * Changes only a form's deadline ("YYYY-MM-DD", or null for none).
+ * Admins and the form's owner may do this at any time, even after
+ * responses have come in.
+ *
+ * PATCH /forms/{id} with only `settings`: formToApi's full body (with
+ * `description` and `type`) is rejected once a form has responses.
+ * The API treats `settings` differently depending on that, too:
+ * - with responses, it MERGES what we send into the stored settings, and
+ *   refuses changes to anything but the deadline and visibility, so we
+ *   send the deadline alone;
+ * - without responses, it REPLACES the stored settings, so we send them
+ *   all, or the others would be wiped.
+ * An unknown count is treated as "no responses": the worst case is a
+ * refused request, never lost settings.
  */
-export async function clearFormDeadline(form: Form): Promise<void> {
+export async function setFormDeadline(form: Form, deadline: string | null): Promise<Form> {
+  const updated: Form = { ...form, settings: { ...form.settings, deadline } };
   if (USE_MOCK_API) {
-    await mock.updateForm(form.form_id, { settings: { ...form.settings, deadline: null } });
-    return;
+    await mock.updateForm(form.form_id, { settings: updated.settings });
+    return updated;
   }
-  const { settings } = formToApi({ ...form, settings: { ...form.settings, deadline: null } });
+  const all = formToApi(updated).settings;
+  const settings = (form.response_count ?? 0) > 0 ? { deadline: all.deadline } : all;
   await apiRequest(`/forms/${form.form_id}`, {
     method: "PATCH",
     body: JSON.stringify({ settings }),
   });
+  return updated;
+}
+
+/** Removes the deadline (used when reopening a form whose deadline passed). */
+export async function clearFormDeadline(form: Form): Promise<void> {
+  await setFormDeadline(form, null);
 }
 
 /* ---------- Public form + responses ---------- */
