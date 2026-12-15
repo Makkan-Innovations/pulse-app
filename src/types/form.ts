@@ -60,8 +60,6 @@ export interface Form {
   /** Set when the form is published. Public link: /f/{share_slug} */
   share_slug?: string;
   created_at?: string; // ISO date
-  /** When it was deleted; only on GET /forms/deleted. */
-  deleted_at?: string;
   /** Total submitted responses; supplied by GET /forms. */
   response_count?: number;
   /** Number of questions; supplied by GET /forms. */
