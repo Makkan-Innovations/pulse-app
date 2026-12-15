@@ -3,9 +3,10 @@
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleCheck, History } from "lucide-react";
+import { CircleCheck, History, LoaderCircle } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
+import { AlreadyRespondedState } from "@/components/respondent/already-responded-state";
 import { QuestionRenderer } from "@/components/questions/question-renderer";
 import { SignInRequiredDialog } from "@/components/respondent/sign-in-required-dialog";
 import { SubmissionError } from "@/components/respondent/submission-error";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/forms-api";
 import { formatDateTime } from "@/lib/answer-format";
 import {
+  asksForEmail,
   isEmptyAnswer,
   mapApiAnswerErrors,
   toSubmitAnswers,
@@ -66,6 +68,7 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   const [banner, setBanner] = useState<Banner>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasFailedOnce, setHasFailedOnce] = useState(false);
+  const [alreadyResponded, setAlreadyResponded] = useState(false);
   const [previewPassed, setPreviewPassed] = useState(false);
   const [signInDismissed, setSignInDismissed] = useState(false);
 
@@ -73,6 +76,18 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   const formNeedsSignIn = formIdentifiesRespondent(form.settings);
   const showSignInDialog =
     !isPreview && formNeedsSignIn && !authLoading && !user && !signInDismissed;
+  const showRespondentIdentity =
+    !isPreview &&
+    !embed &&
+    !form.settings.anonymous &&
+    user?.role?.toLowerCase() === "respondent";
+
+  // An anonymous form that asks for an email can still identify people:
+  // say so rather than promise anonymity the answers themselves undo.
+  const anonymousButAsksEmail =
+    form.settings.anonymous && form.questions.some(asksForEmail);
+
+  const hasRequired = form.questions.some((q) => q.required);
 
   const answeredCount = form.questions.filter(
     (q) => !isEmptyAnswer(answers[q.id] ?? null),
@@ -170,12 +185,11 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
           needsSignIn: true,
         });
       } else if (err instanceof ApiError && err.status === 409) {
-        // These answers can never be sent, so stop keeping them
+        // Server confirms this user has already responded
         discard();
-        setBanner({
-          title: "You have already answered this form.",
-          messages: ["It accepts one response per person."],
-        });
+        setAlreadyResponded(true);
+        window.scrollTo({ top: 0 });
+      }
       } else if (err instanceof ApiError && (err.status === 400 || err.status === 404)) {
         // Closed, past its deadline, or removed while they were answering
         setBanner({
@@ -203,6 +217,17 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   // In the builder preview it sits under the builder's own h1, so h2.
   const TitleHeading = isPreview ? "h2" : "h1";
 
+  if (alreadyResponded && !isPreview) {
+    return (
+      <AlreadyRespondedState
+        formTitle={form.title}
+        settings={form.settings}
+        viewHref={!embed && form.share_slug ? `/f/${encodeURIComponent(form.share_slug)}/view` : undefined}
+        showBackLink={!embed && user?.role?.toLowerCase() === "respondent"}
+      />
+    );
+  }
+
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <SignInRequiredDialog
@@ -210,6 +235,18 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         onOpenChange={(open) => setSignInDismissed(!open)}
         returnPath={pathname}
       />
+
+      {showRespondentIdentity && user && (
+        <div className="flex items-start gap-3 rounded-xl border border-[#dce2fa] bg-[#f5f7ff] px-4 py-3 text-sm">
+          <div className="min-w-0">
+            <p className="font-medium text-slate-800">You are responding to this form as</p>
+            <p className="mt-0.5 break-words text-slate-600">
+              <span className="font-semibold text-slate-900">{user.name}</span>
+              <span> · {user.email}</span>
+            </p>
+          </div>
+        </div>
+      )}
 
       <div>
         {/* React 19 moves this <title> into <head>: the browser tab and
@@ -225,13 +262,22 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
           {form.title || "Untitled form"}
         </TitleHeading>
         {form.description && (
-          <p className="mt-1.5 break-words text-slate-500">{form.description}</p>
+          <p className="mt-1.5 whitespace-pre-line break-words text-slate-500">{form.description}</p>
         )}
         <p className="mt-1.5 text-sm text-slate-500">
           {form.questions.length}{" "}
           {form.questions.length === 1 ? "question" : "questions"}
-          {form.settings.anonymous && " · Your answers are not linked to your name."}
+          {form.settings.anonymous &&
+            (anonymousButAsksEmail
+              ? " · Your account is not linked to your answers, but this form asks for your email address, which the form owner will see."
+              : " · Your answers are not linked to your name.")}
         </p>
+        {hasRequired && (
+          <p className="mt-1 text-sm text-slate-500">
+            <span className="text-red-600" aria-hidden="true">*</span> Required
+            <span className="sr-only">: questions marked with an asterisk need an answer.</span>
+          </p>
+        )}
       </div>
 
       {/* Progress */}
@@ -348,8 +394,11 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
             type="submit"
             disabled={isSubmitting}
             aria-busy={isSubmitting}
-            className="inline-flex h-12 items-center justify-center rounded-xl bg-[#050d63] px-6 text-sm font-semibold text-white transition hover:bg-[#0a1580] disabled:opacity-60"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#050d63] px-6 text-sm font-semibold text-white transition hover:bg-[#0a1580] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
+            {isSubmitting && (
+              <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+            )}
             {isSubmitting
               ? "Submitting…"
               : hasFailedOnce

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddQuestionPanel } from "@/components/builder/add-question-panel";
 import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { QuestionCard } from "@/components/builder/question-card";
 import {
   SettingsPanel,
@@ -117,16 +118,25 @@ export function FormBuilder({
     }));
   }
 
-  function deleteQuestion(id: string) {
-    // Only ask when there is typed work to lose
-    const question = form.questions.find((q) => q.id === id);
-    if (question?.label.trim() && !window.confirm("Delete this question?")) {
-      return;
-    }
+  // The question waiting for "Delete this question?" to be answered
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const pendingDelete = form.questions.find((q) => q.id === pendingDeleteId);
+
+  function removeQuestion(id: string) {
     change((prev) => ({
       ...prev,
       questions: prev.questions.filter((q) => q.id !== id),
     }));
+  }
+
+  function deleteQuestion(id: string) {
+    // Only ask when there is typed work to lose
+    const question = form.questions.find((q) => q.id === id);
+    if (question?.label.trim()) {
+      setPendingDeleteId(id);
+      return;
+    }
+    removeQuestion(id);
   }
 
   // Screen-reader message after a reorder (read out by the live region)
@@ -424,15 +434,9 @@ export function FormBuilder({
                   onChange={(patch: Partial<FormQuestion>) =>
                     updateQuestion(question.id, patch)
                   }
-                  onConfigChange={(patch: {
-                    min?: number;
-                    max?: number;
-                    options?: string[];
-                    max_length?: number;
-                    max_file_size_mb?: number;
-                    allowed_file_types?: string[];
-                    allow_multiple_answers?: boolean;
-                  }) => updateConfig(question.id, patch)}
+                  onConfigChange={(patch: NonNullable<FormQuestion["config"]>) =>
+                    updateConfig(question.id, patch)
+                  }
                   onDelete={() => deleteQuestion(question.id)}
                 />
               </div>
@@ -512,6 +516,23 @@ export function FormBuilder({
         form={isDeleteOpen ? form : null}
         onClose={() => setIsDeleteOpen(false)}
         onDeleted={() => router.replace("/forms")}
+      />
+
+      <ConfirmDialog
+        open={pendingDelete !== undefined}
+        title="Delete this question?"
+        description={
+          <>
+            &ldquo;{pendingDelete?.label.trim()}&rdquo; and its settings will be
+            removed from the form.
+          </>
+        }
+        confirmLabel="Delete question"
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (pendingDeleteId) removeQuestion(pendingDeleteId);
+          setPendingDeleteId(null);
+        }}
       />
     </main>
   );

@@ -100,6 +100,19 @@ export async function deleteForm(id: string): Promise<boolean> {
   return true;
 }
 
+/** Like PATCH /forms/{id}/status: only PUBLISHED ↔ CLOSED is allowed. */
+export async function setFormStatus(id: string, status: "published" | "closed"): Promise<Form> {
+  const forms = loadForms();
+  const form = forms.find((f) => f.form_id === id);
+  if (!form) throw new ApiError("Form not found", 404);
+  if (form.status === "draft") {
+    throw new ApiError(`Cannot change form status from DRAFT to ${status.toUpperCase()}`, 400);
+  }
+  form.status = status;
+  saveForms(forms);
+  return form;
+}
+
 /** Like POST /forms/{id}/publish — repeated calls keep the same slug. */
 export async function publishForm(id: string): Promise<Form> {
   const forms = loadForms();

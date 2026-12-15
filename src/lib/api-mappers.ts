@@ -1,10 +1,15 @@
 import type {
+  CompletedForm,
   Form,
   FormQuestion,
   FormResponse,
   FormStatus,
   FormType,
+  OwnResponse,
   QuestionType,
+  RespondentBlockReason,
+  RespondentResults,
+  RespondentStatus,
   SubmitAnswer,
 } from "@/types/form";
 
@@ -32,6 +37,9 @@ export interface ApiFormSettings {
   one_response?: boolean;
   deadline?: string | null; // ISO date-time
   thankYouMessage?: string;
+  /** What respondents may see after submitting (both default off). */
+  showOwnAnswers?: boolean;
+  showResultsToRespondents?: boolean;
   [key: string]: unknown; // keep anything else the backend stores
 }
 
@@ -47,11 +55,17 @@ export interface ApiForm {
   createdAt?: string;
   /** Total submitted responses, supplied by the forms list endpoint. */
   responseCount?: number;
+  /** Number of questions, supplied by the forms list endpoint. */
+  questionCount?: number;
+  /** Returned by GET /forms/available for the signed-in respondent. */
+  hasResponded?: boolean;
   questions?: ApiQuestion[]; // only on GET /forms/share/{slug}
 }
 
 export interface ApiQuestionConfig {
   maxLength?: number;
+  /** Short text only; the API validates the email format too. */
+  format?: "email";
   placeholder?: string;
   options?: string[];
   allowMultiple?: boolean;
@@ -77,6 +91,9 @@ export interface ApiResponse {
   formId: string;
   submittedAt: string;
   answers: { questionId: string; value: unknown }[];
+  /** Who sent it; always null on anonymous forms. */
+  respondent?: { id?: string; name?: string | null; email?: string | null } | null;
+  respondentId?: string | null;
 }
 
 export interface ApiPage<T> {
@@ -126,6 +143,7 @@ export function questionFromApi(q: ApiQuestion): FormQuestion {
   const c = q.config ?? {};
   const config: FormQuestion["config"] = {};
   if (c.maxLength !== undefined) config.max_length = c.maxLength;
+  if (c.format === "email") config.input_format = "email";
   if (c.options) config.options = c.options;
   if (c.allowMultiple !== undefined) config.allow_multiple_answers = c.allowMultiple;
   if (c.min !== undefined) config.min = c.min;
@@ -150,6 +168,9 @@ export function questionToApi(q: FormQuestion) {
 
   switch (q.type) {
     case "short_text":
+      if (c.max_length) config.maxLength = c.max_length;
+      if (c.input_format === "email") config.format = "email";
+      break;
     case "long_text":
       if (c.max_length) config.maxLength = c.max_length;
       break;
@@ -180,6 +201,9 @@ export function questionToApi(q: FormQuestion) {
 
 /* ---------- Forms ---------- */
 
+const readBool = (value: unknown): boolean | undefined =>
+  typeof value === "boolean" ? value : undefined;
+
 export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
   const s = api.settings ?? {};
   const ordered = [...questions].sort(
@@ -194,10 +218,14 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
     type: formTypeFromApi[api.type] ?? "survey",
     status: formStatusFromApi(api.status),
     settings: {
-      anonymous: s.allowAnonymous ?? false,
-      one_response: s.one_response ?? false,
+      // The API reads both spellings, so we do too
+      anonymous: readBool(s.allowAnonymous) ?? readBool(s.anonymous) ?? false,
+      one_response: readBool(s.one_response) ?? readBool(s.oneResponse) ?? false,
       deadline: s.deadline ? isoToLocalDate(s.deadline) : null,
       thank_you_message: s.thankYouMessage,
+      show_own_answers:
+        s.showOwnAnswers === true && !(readBool(s.allowAnonymous) ?? readBool(s.anonymous) ?? false),
+      show_results_to_respondents: s.showResultsToRespondents === true,
       invitation_send_mode: s.invitation_send_mode === "on_publish" ? "on_publish" : "manual",
       invitation_recipient_mode: s.invitation_recipient_mode === "selected" ? "selected" : "all_active",
       invitation_recipient_ids: Array.isArray(s.invitation_recipient_ids)
@@ -208,6 +236,8 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
     share_slug: api.slug ?? undefined,
     created_at: api.createdAt,
     response_count: api.responseCount,
+    question_count: api.questionCount,
+    has_responded: api.hasResponded,
   };
 }
 
@@ -218,6 +248,8 @@ export function formToApi(form: Form) {
     one_response: form.settings.one_response,
     deadline: form.settings.deadline ? localDateToIso(form.settings.deadline) : null,
   };
+  settings.showOwnAnswers = !form.settings.anonymous && (form.settings.show_own_answers ?? false);
+  settings.showResultsToRespondents = form.settings.show_results_to_respondents ?? false;
   if (form.settings.thank_you_message) {
     settings.thankYouMessage = form.settings.thank_you_message;
   }
@@ -236,7 +268,17 @@ export function formToApi(form: Form) {
 /* ---------- Responses ---------- */
 
 export function responseFromApi(r: ApiResponse): FormResponse {
+  const who = r.respondent;
+  const respondent =
+    who || r.respondentId
+      ? {
+          id: who?.id ?? r.respondentId ?? undefined,
+          name: who?.name ?? undefined,
+          email: who?.email ?? undefined,
+        }
+      : undefined;
   return {
+    respondent,
     id: r.id,
     form_id: r.formId,
     submitted_at: r.submittedAt,
@@ -244,5 +286,102 @@ export function responseFromApi(r: ApiResponse): FormResponse {
       questionId: a.questionId,
       value: a.value as SubmitAnswer["value"],
     })),
+  };
+}
+
+/* ---------- Respondent status ---------- */
+
+export interface ApiRespondentStatus {
+  formId: string;
+  hasResponded: boolean;
+  canRespond: boolean;
+  reason: "FORM_CLOSED" | "DEADLINE_PASSED" | "SIGN_IN_REQUIRED" | "ALREADY_RESPONDED" | null;
+  canViewOwnAnswers: boolean;
+  canViewResults: boolean;
+}
+
+export function respondentStatusFromApi(api: ApiRespondentStatus): RespondentStatus {
+  return {
+    has_responded: api.hasResponded,
+    can_respond: api.canRespond,
+    reason: api.reason ? (api.reason.toLowerCase() as RespondentBlockReason) : null,
+    can_view_own_answers: api.canViewOwnAnswers,
+    can_view_results: api.canViewResults,
+  };
+}
+
+/* ---------- What respondents may see ---------- */
+
+export interface ApiOwnResponses {
+  formId: string;
+  items: {
+    id: string;
+    submittedAt: string;
+    answers: { questionId: string; label: string; type: ApiQuestionType; value: unknown }[];
+  }[];
+}
+
+export function ownResponsesFromApi(api: ApiOwnResponses): OwnResponse[] {
+  return api.items.map((item) => ({
+    id: item.id,
+    submitted_at: item.submittedAt,
+    answers: item.answers.map((a) => ({
+      questionId: a.questionId,
+      label: a.label,
+      type: questionTypeFromApi(a.type),
+      value: a.value as SubmitAnswer["value"],
+    })),
+  }));
+}
+
+export interface ApiRespondentResults {
+  formId: string;
+  responseCount: number;
+  questions: {
+    questionId: string;
+    label: string;
+    type: ApiQuestionType;
+    answerCount: number;
+    stats: {
+      optionCounts?: { option: string; count: number }[];
+      average?: number | null;
+      min?: number | null;
+      max?: number | null;
+    };
+  }[];
+}
+
+export function respondentResultsFromApi(api: ApiRespondentResults): RespondentResults {
+  return {
+    response_count: api.responseCount,
+    questions: api.questions.map((q) => ({
+      question_id: q.questionId,
+      label: q.label,
+      type: questionTypeFromApi(q.type),
+      answer_count: q.answerCount,
+      option_counts: q.stats?.optionCounts,
+      average: q.stats?.average,
+      min: q.stats?.min,
+      max: q.stats?.max,
+    })),
+  };
+}
+
+/* ---------- Completed forms ---------- */
+
+export interface ApiCompletedForm extends ApiForm {
+  lastSubmittedAt: string;
+  submissionCount: number;
+  acceptingResponses: boolean;
+  canRespondAgain: boolean;
+}
+
+export function completedFormFromApi(api: ApiCompletedForm): CompletedForm {
+  return {
+    ...formFromApi(api),
+    last_submitted_at: api.lastSubmittedAt,
+    submission_count: api.submissionCount,
+    accepting_responses: api.acceptingResponses,
+    can_respond_again: api.canRespondAgain,
   };
 }

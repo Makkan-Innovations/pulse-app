@@ -36,8 +36,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
 
   // Admins get the extra "Admin" link (works for "admin" or "Admin")
-  const isAdmin = user?.role?.toLowerCase() === "admin";
-  const items = isAdmin ? [...navItems, adminItem] : navItems;
+  const role = user?.role?.toLowerCase();
+  const isAdmin = role === "admin";
+  const isRespondent = role === "respondent";
+  const items = isRespondent
+    ? [{ label: "My forms", href: "/forms" }]
+    : isAdmin
+      ? [...navItems, adminItem]
+      : navItems;
 
   function handleSignOut() {
     onNavigate?.();
