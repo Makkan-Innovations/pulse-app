@@ -189,7 +189,6 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         discard();
         setAlreadyResponded(true);
         window.scrollTo({ top: 0 });
-      }
       } else if (err instanceof ApiError && (err.status === 400 || err.status === 404)) {
         // Closed, past its deadline, or removed while they were answering
         setBanner({
