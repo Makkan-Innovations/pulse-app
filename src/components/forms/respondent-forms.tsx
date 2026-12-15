@@ -4,41 +4,52 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CircleCheck, FileText } from "lucide-react";
 
-import { respondentAccessSummary } from "@/components/respondent/respondent-access-note";
-import { getAvailableForms, isFormClosed } from "@/lib/forms-api";
-import type { Form } from "@/types/form";
+import { respondentAccess } from "@/components/respondent/respondent-access-note";
+import { getAvailableForms, getCompletedForms, isFormClosed } from "@/lib/forms-api";
+import type { CompletedForm, Form } from "@/types/form";
+
+type ListState<T> = { kind: "loading" } | { kind: "error" } | { kind: "ready"; forms: T[] };
 
 /**
  * The respondent's dashboard. Forms are split by state rather than hidden
  * once answered, so people can see "I completed this" instead of wondering
  * where a form went.
+ *
+ * Available = GET /forms/available (open forms not yet answered).
+ * Completed = GET /forms/completed (everything submitted, closed ones too).
+ * Each list loads on its own, so one failing never hides the other.
  */
 export function RespondentForms() {
-  const [forms, setForms] = useState<Form[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [available, setAvailable] = useState<ListState<Form>>({ kind: "loading" });
+  const [completed, setCompleted] = useState<ListState<CompletedForm>>({ kind: "loading" });
 
   useEffect(() => {
     let cancelled = false;
     getAvailableForms()
-      .then((available) => {
-        if (!cancelled) {
-          setForms(available.filter((form) => form.status === "published" && !isFormClosed(form)));
-        }
+      .then((forms) => {
+        if (cancelled) return;
+        setAvailable({
+          kind: "ready",
+          // Answered forms live under Completed (with "Respond again" if allowed)
+          forms: forms.filter(
+            (form) => form.status === "published" && !isFormClosed(form) && !form.has_responded,
+          ),
+        });
       })
       .catch(() => {
-        if (!cancelled) setError("Could not load your forms. Please try again.");
+        if (!cancelled) setAvailable({ kind: "error" });
+      });
+    getCompletedForms()
+      .then((forms) => {
+        if (!cancelled) setCompleted({ kind: "ready", forms });
       })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+      .catch(() => {
+        if (!cancelled) setCompleted({ kind: "error" });
       });
     return () => {
       cancelled = true;
     };
   }, []);
-
-  const pending = forms.filter((form) => !form.has_responded);
-  const completed = forms.filter((form) => form.has_responded);
 
   return (
     <main className="w-full flex-1">
@@ -50,78 +61,82 @@ export function RespondentForms() {
       </header>
 
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 p-4 sm:p-8">
-        {isLoading && (
-          <p role="status" className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-500">
-            Loading your forms…
-          </p>
-        )}
-        {error && <p role="alert" className="text-sm font-medium text-red-600">{error}</p>}
+        <FormSection
+          id="available-forms"
+          title="Available"
+          state={available}
+          what="available forms"
+          empty={
+            <EmptySection
+              icon={<FileText className="h-6 w-6" aria-hidden="true" />}
+              title="You’re all caught up"
+              text="There are no forms waiting for your response right now."
+            />
+          }
+          renderCard={(form) => <AvailableCard key={form.form_id} form={form} />}
+        />
 
-        {!isLoading && !error && (
-          <>
-            <FormSection
-              id="available-forms"
-              title="Available"
-              count={pending.length}
-              empty={
-                <EmptySection
-                  icon={<FileText className="h-6 w-6" aria-hidden="true" />}
-                  title="You’re all caught up"
-                  text="There are no forms waiting for your response right now."
-                />
-              }
-            >
-              {pending.map((form) => (
-                <FormCard key={form.form_id} form={form} completed={false} />
-              ))}
-            </FormSection>
-
-            <FormSection
-              id="completed-forms"
-              title="Completed"
-              count={completed.length}
-              empty={
-                <EmptySection
-                  icon={<CircleCheck className="h-6 w-6" aria-hidden="true" />}
-                  title="Nothing completed yet"
-                  text="Forms you submit will appear here, so you can see what you have taken part in."
-                />
-              }
-            >
-              {completed.map((form) => (
-                <FormCard key={form.form_id} form={form} completed />
-              ))}
-            </FormSection>
-          </>
-        )}
+        <FormSection
+          id="completed-forms"
+          title="Completed"
+          state={completed}
+          what="completed forms"
+          empty={
+            <EmptySection
+              icon={<CircleCheck className="h-6 w-6" aria-hidden="true" />}
+              title="Nothing completed yet"
+              text="Forms you submit will appear here, so you can see what you have taken part in."
+            />
+          }
+          renderCard={(form) => <CompletedCard key={form.form_id} form={form} />}
+        />
       </div>
     </main>
   );
 }
 
-function FormSection({
+function FormSection<T extends Form>({
   id,
   title,
-  count,
+  state,
+  what,
   empty,
-  children,
+  renderCard,
 }: {
   id: string;
   title: string;
-  count: number;
+  state: ListState<T>;
+  what: string;
   empty: ReactNode;
-  children: ReactNode;
+  renderCard: (form: T) => ReactNode;
 }) {
   return (
     <section aria-labelledby={id}>
       <h2 id={id} className="flex items-center gap-2 text-lg font-semibold text-slate-900">
         {title}
-        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600">
-          {count}
-        </span>
+        {state.kind === "ready" && (
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600">
+            {state.forms.length}
+          </span>
+        )}
       </h2>
       <div className="mt-4">
-        {count === 0 ? empty : <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{children}</ul>}
+        {state.kind === "loading" && (
+          <p role="status" className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center text-sm text-slate-500">
+            Loading {what}…
+          </p>
+        )}
+        {state.kind === "error" && (
+          <p role="alert" className="text-sm font-medium text-red-600">
+            Could not load your {what}. Reload the page to try again.
+          </p>
+        )}
+        {state.kind === "ready" &&
+          (state.forms.length === 0 ? (
+            empty
+          ) : (
+            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{state.forms.map(renderCard)}</ul>
+          ))}
       </div>
     </section>
   );
@@ -139,52 +154,84 @@ function EmptySection({ icon, title, text }: { icon: ReactNode; title: string; t
   );
 }
 
-function FormCard({ form, completed }: { form: Form; completed: boolean }) {
-  // Completed one-response forms open to the "already responded" screen;
-  // forms that allow more than one response can be answered again.
-  const canRespondAgain = completed && !form.settings.one_response;
-  const action = !completed ? "Fill out form" : canRespondAgain ? "Respond again" : "View status";
+const cardClass =
+  "group flex h-full min-h-44 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#c4ccef] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#050d63]";
 
+function CardAction({ children }: { children: ReactNode }) {
+  return (
+    <span className="mt-auto inline-flex items-center gap-2 pt-4 text-sm font-semibold text-[#050d63]">
+      {children}
+      <ArrowUpRight
+        className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+        aria-hidden="true"
+      />
+    </span>
+  );
+}
+
+function slugHref(form: Form, suffix = "") {
+  return `/f/${encodeURIComponent(form.share_slug ?? "")}${suffix}`;
+}
+
+function AvailableCard({ form }: { form: Form }) {
   return (
     <li>
-      <Link
-        href={`/f/${encodeURIComponent(form.share_slug ?? "")}`}
-        className="group flex h-full min-h-44 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#c4ccef] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#050d63]"
-      >
+      <Link href={slugHref(form)} className={cardClass}>
         <div className="flex items-start justify-between gap-4">
-          <div
-            className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-              completed ? "bg-green-50 text-green-700" : "bg-[#e4e9fd] text-[#050d63]"
-            }`}
-          >
-            {completed ? (
-              <CircleCheck className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <FileText className="h-5 w-5" aria-hidden="true" />
-            )}
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e4e9fd] text-[#050d63]">
+            <FileText className="h-5 w-5" aria-hidden="true" />
           </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              completed ? "bg-slate-100 text-slate-700" : "bg-green-50 text-green-700"
-            }`}
-          >
-            {completed ? "Submitted" : "Ready to fill"}
+          <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+            Ready to fill
           </span>
         </div>
         <h3 className="mt-4 break-words text-lg font-semibold text-slate-900">{form.title}</h3>
         {form.description && (
           <p className="mt-1 line-clamp-2 break-words text-sm text-slate-500">{form.description}</p>
         )}
-        {completed && (
-          <p className="mt-2 text-xs font-medium text-slate-500">{respondentAccessSummary(form.settings)}</p>
+        <CardAction>Fill out form</CardAction>
+      </Link>
+    </li>
+  );
+}
+
+function CompletedCard({ form }: { form: CompletedForm }) {
+  const access = respondentAccess(form.settings);
+  const canView = access.ownAnswers || access.results;
+  const submittedOn = new Date(form.last_submitted_at).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  // Respond again (when allowed) > view what is shared > the form's own status page
+  const [href, action] = form.can_respond_again
+    ? [slugHref(form), "Respond again"]
+    : canView
+      ? [slugHref(form, "/view"), access.ownAnswers ? "View your answers" : "View results"]
+      : [slugHref(form), "View status"];
+
+  return (
+    <li>
+      <Link href={href} className={cardClass}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
+            <CircleCheck className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+            {form.accepting_responses ? "Submitted" : "Submitted · Closed"}
+          </span>
+        </div>
+        <h3 className="mt-4 break-words text-lg font-semibold text-slate-900">{form.title}</h3>
+        {form.description && (
+          <p className="mt-1 line-clamp-2 break-words text-sm text-slate-500">{form.description}</p>
         )}
-        <span className="mt-auto inline-flex items-center gap-2 pt-4 text-sm font-semibold text-[#050d63]">
-          {action}
-          <ArrowUpRight
-            className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-            aria-hidden="true"
-          />
-        </span>
+        <p className="mt-2 text-xs font-medium text-slate-500">
+          {form.submission_count > 1 ? `${form.submission_count} responses · last ` : "Submitted "}
+          {submittedOn}
+          {!canView && " · Results are private"}
+        </p>
+        <CardAction>{action}</CardAction>
       </Link>
     </li>
   );

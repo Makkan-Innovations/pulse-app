@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Copy, Mail } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Check, Copy, Lock, Mail } from "lucide-react";
 
+import { FormStatusDialog } from "@/components/forms/form-status-dialog";
 import { Badge } from "@/components/ui/badge";
 import { useShareLink } from "@/hooks/use-share-link";
 import { sendFormInvitations } from "@/lib/invitations-api";
@@ -24,7 +26,10 @@ const infoLabel =
   "text-[11px] font-semibold uppercase tracking-wider text-slate-500";
 
 export function FormLiveView({ form }: { form: Form }) {
+  const router = useRouter();
   const { shareLink, status, copied, copy } = useShareLink(form);
+  // Open while the "Close form?" confirmation is showing
+  const [confirmingClose, setConfirmingClose] = useState(false);
   const displayLink =
     status === "ready"
       ? shareLink.replace(/^https?:\/\//, "")
@@ -75,7 +80,16 @@ export function FormLiveView({ form }: { form: Form }) {
           </div>
         </div>
 
-        <div className="flex w-full items-center gap-3 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setConfirmingClose(true)}
+            // Phones: its own full-width row under the other two buttons
+            className="order-last inline-flex h-11 basis-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 sm:order-none sm:basis-auto"
+          >
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            Close form
+          </button>
           <Link
             href="/forms"
             className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 sm:flex-none"
@@ -189,8 +203,8 @@ export function FormLiveView({ form }: { form: Form }) {
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {deadline
-                ? "Responses stop automatically"
-                : "Stays open until you close it"}
+                ? "Responses stop automatically — or close it sooner above"
+                : "Stays open until you close it (button above)"}
             </p>
           </div>
 
@@ -207,6 +221,15 @@ export function FormLiveView({ form }: { form: Form }) {
           </div>
         </div>
       </div>
+
+      <FormStatusDialog
+        form={confirmingClose ? form : null}
+        action="close"
+        onClose={() => setConfirmingClose(false)}
+        // A closed form only has results left — the same place
+        // /forms/{id} sends closed forms when it loads
+        onChanged={(closed) => router.replace(`/forms/${closed.form_id}/results`)}
+      />
     </main>
   );
 }

@@ -10,6 +10,7 @@ export function SubmissionConfirmation({
   anonymous,
   thankYouMessage,
   settings,
+  viewHref,
 }: {
   formTitle: string;
   submittedAt: string;
@@ -17,6 +18,8 @@ export function SubmissionConfirmation({
   thankYouMessage?: string;
   /** When given, tells them what they will be able to see afterwards. */
   settings?: FormSettings;
+  /** Where to see their answers/results, if the owner shares any. */
+  viewHref?: string;
 }) {
   const date = new Date(submittedAt).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -38,7 +41,7 @@ export function SubmissionConfirmation({
       <span className="max-w-full break-words rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-600">
         {formTitle} · submitted {date}
       </span>
-      {settings && <RespondentAccessNote settings={settings} />}
+      {settings && <RespondentAccessNote settings={settings} viewHref={viewHref} />}
     </FormStateScreen>
   );
 }

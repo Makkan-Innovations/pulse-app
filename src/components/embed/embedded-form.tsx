@@ -99,8 +99,9 @@ export function EmbeddedForm({ slug, projectKey }: { slug: string; projectKey: s
         break;
       case "not-found":
         content = (
-          <Notice title="This form could not be found.">
-            It may have been removed, or the address in the widget is mistyped.
+          // Same 404 for a closed form and a wrong slug — see /f/[slug]
+          <Notice title="This form isn’t accepting responses.">
+            It may have closed, or the address in the widget is mistyped.
           </Notice>
         );
         break;

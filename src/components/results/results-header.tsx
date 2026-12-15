@@ -2,8 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Copy, Download, FileSpreadsheet, FileText } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Lock,
+  LockOpen,
+} from "lucide-react";
 
+import { FormStatusDialog } from "@/components/forms/form-status-dialog";
 import { FormStatusBadge } from "@/components/forms/forms-status-badge";
 import {
   DropdownMenu,
@@ -19,12 +29,25 @@ import type { Form } from "@/types/form";
 const secondaryButton =
   "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 sm:flex-none";
 
-export function ResultsHeader({ form, responseCount }: { form: Form; responseCount: number }) {
+export function ResultsHeader({
+  form,
+  responseCount,
+  onFormChange,
+}: {
+  form: Form;
+  responseCount: number;
+  /** Called with the updated form after it is closed or reopened. */
+  onFormChange: (form: Form) => void;
+}) {
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmingStatus, setConfirmingStatus] = useState(false);
+  // Announced after a close/reopen ("Form closed." / "Form reopened.")
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [exported, setExported] = useState<string | null>(null);
 
   const isPublished = form.status === "published";
+  const isClosed = form.status === "closed";
   const { status: linkStatus, copied, copy } = useShareLink(form, isPublished);
 
   const deadline = form.settings.deadline
@@ -96,13 +119,31 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
                 </DropdownMenuItem>
                 {/* What the file contains, so owners know before sharing it */}
                 <p className="border-t border-slate-100 px-2 pt-2 pb-1 text-xs leading-relaxed text-slate-500">
-                  One row per response: submission time, then one column per question.{" "}
-                  {form.settings.anonymous
-                    ? "Anonymous form: no names or emails are included."
-                    : "Includes each respondent’s name and email."}
+                  One row per response, oldest first: submission time
+                  {form.settings.anonymous ? "" : ", respondent name and email"}, then one column per
+                  question. Files appear as name and link.
+                  {form.settings.anonymous && " Anonymous form: no names or emails are included."}
                 </p>
               </DropdownMenuContent>
             </DropdownMenu>
+          )}
+
+          {(isPublished || isClosed) && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusNotice(null);
+                setConfirmingStatus(true);
+              }}
+              className={secondaryButton}
+            >
+              {isClosed ? (
+                <LockOpen className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Lock className="h-4 w-4" aria-hidden="true" />
+              )}
+              {isClosed ? "Reopen form" : "Close form"}
+            </button>
           )}
 
           {isPublished && (
@@ -127,12 +168,30 @@ export function ResultsHeader({ form, responseCount }: { form: Form; responseCou
         <p role="status" className={exported ? "text-xs font-medium text-green-700" : "sr-only"}>
           {exported ?? (copied ? "Share link copied to clipboard" : "")}
         </p>
+        <p role="status" className="min-h-0 text-xs font-medium text-green-700 empty:hidden">
+          {statusNotice}
+        </p>
         {message && (
           <p role="alert" className="text-xs font-medium text-red-600">
             {message}
           </p>
         )}
       </div>
+
+      <FormStatusDialog
+        form={confirmingStatus ? { ...form, response_count: responseCount } : null}
+        action={isClosed ? "reopen" : "close"}
+        onClose={() => setConfirmingStatus(false)}
+        onChanged={(updated) => {
+          setConfirmingStatus(false);
+          setStatusNotice(
+            updated.status === "closed"
+              ? "Form closed. It no longer accepts responses."
+              : "Form reopened. The link accepts responses again.",
+          );
+          onFormChange(updated);
+        }}
+      />
     </header>
   );
 }

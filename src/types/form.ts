@@ -68,6 +68,60 @@ export interface Form {
   has_responded?: boolean;
 }
 
+/** Why the signed-in person cannot answer a form right now. */
+export type RespondentBlockReason =
+  | "form_closed"
+  | "deadline_passed"
+  | "sign_in_required"
+  | "already_responded";
+
+/** GET /forms/{id}/my-status: the signed-in person's state for one form. */
+export interface RespondentStatus {
+  has_responded: boolean;
+  can_respond: boolean;
+  reason: RespondentBlockReason | null;
+  can_view_own_answers: boolean;
+  can_view_results: boolean;
+}
+
+/** A form the signed-in respondent has submitted (GET /forms/completed). */
+export interface CompletedForm extends Form {
+  last_submitted_at: string;
+  submission_count: number;
+  /** Still open: published and not past its deadline. */
+  accepting_responses: boolean;
+  /** Open, and allows more than one response per person. */
+  can_respond_again: boolean;
+}
+
+/* ---------- What respondents may see ---------- */
+
+/** One of your own responses (GET /forms/{id}/responses/mine). */
+export interface OwnResponse {
+  id: string;
+  submitted_at: string;
+  /** In question order; unanswered questions are left out. */
+  answers: { questionId: string; label: string; type: QuestionType; value: SubmitAnswer["value"] }[];
+}
+
+/**
+ * Totals only (GET /forms/{id}/responses/results): never individual text
+ * answers, files or names.
+ */
+export interface RespondentResults {
+  response_count: number;
+  questions: {
+    question_id: string;
+    label: string;
+    type: QuestionType;
+    answer_count: number;
+    option_counts?: { option: string; count: number }[];
+    average?: number | null;
+    min?: number | null;
+    max?: number | null;
+  }[];
+}
+
 /* ---------- Responses ---------- */
 
 /**
