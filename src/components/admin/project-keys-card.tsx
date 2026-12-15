@@ -4,6 +4,7 @@ import { useState } from "react";
 import { KeyRound, Plus } from "lucide-react";
 
 import { CreateApiKeyDialog } from "@/components/admin/create-api-key-dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { revokeApiKey } from "@/lib/admin-api";
 import type { ApiKey, DataSource, Project } from "@/types/admin";
 
@@ -30,6 +31,8 @@ export function ProjectKeysCard({
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The key waiting for "Revoke …?" to be answered
+  const [keyToRevoke, setKeyToRevoke] = useState<ApiKey | null>(null);
 
   // Active keys first, newest first within each group
   const sorted = [...keys].sort(
@@ -39,11 +42,6 @@ export function ProjectKeysCard({
   );
 
   async function handleRevoke(key: ApiKey) {
-    const ok = window.confirm(
-      `Revoke "${key.name}"?\n\nAnything still using it will stop working straight away. This cannot be undone.`,
-    );
-    if (!ok) return;
-
     setError(null);
     setRevokingId(key.id);
     try {
@@ -122,7 +120,7 @@ export function ProjectKeysCard({
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleRevoke(key)}
+                      onClick={() => setKeyToRevoke(key)}
                       disabled={revokingId === key.id}
                       aria-label={`Revoke key ${key.name}`}
                       className="text-sm font-semibold text-red-600 hover:underline disabled:opacity-60"
@@ -143,6 +141,18 @@ export function ProjectKeysCard({
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
         onCreated={(key) => onKeysChange([...keys, key])}
+      />
+
+      <ConfirmDialog
+        open={keyToRevoke !== null}
+        title={`Revoke "${keyToRevoke?.name ?? ""}"?`}
+        description="Anything still using it will stop working straight away. This cannot be undone."
+        confirmLabel="Revoke key"
+        onCancel={() => setKeyToRevoke(null)}
+        onConfirm={() => {
+          if (keyToRevoke) handleRevoke(keyToRevoke);
+          setKeyToRevoke(null);
+        }}
       />
     </section>
   );
