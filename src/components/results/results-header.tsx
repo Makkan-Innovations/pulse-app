@@ -13,6 +13,7 @@ import {
   LockOpen,
 } from "lucide-react";
 
+import { DeadlineDialog } from "@/components/forms/deadline-dialog";
 import { FormStatusDialog } from "@/components/forms/form-status-dialog";
 import { FormStatusBadge } from "@/components/forms/forms-status-badge";
 import {
@@ -42,6 +43,7 @@ export function ResultsHeader({
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirmingStatus, setConfirmingStatus] = useState(false);
+  const [editingDeadline, setEditingDeadline] = useState(false);
   // Announced after a close/reopen ("Form closed." / "Form reopened.")
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [exported, setExported] = useState<string | null>(null);
@@ -92,6 +94,18 @@ export function ResultsHeader({
             {responseCount} {responseCount === 1 ? "response" : "responses"}
             {deadline && ` · ${form.status === "closed" ? "closed" : "closes"} ${deadline}`}
           </span>
+          {(isPublished || isClosed) && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusNotice(null);
+                setEditingDeadline(true);
+              }}
+              className="text-sm font-semibold text-[#050d63] hover:underline"
+            >
+              {form.settings.deadline ? "Change deadline" : "Add deadline"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -177,6 +191,24 @@ export function ResultsHeader({
           </p>
         )}
       </div>
+
+      <DeadlineDialog
+        form={editingDeadline ? { ...form, response_count: responseCount } : null}
+        onClose={() => setEditingDeadline(false)}
+        onChanged={(updated) => {
+          setEditingDeadline(false);
+          setStatusNotice(
+            updated.settings.deadline
+              ? `Deadline changed to ${new Date(`${updated.settings.deadline}T00:00:00`).toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}.`
+              : "Deadline removed. The form stays open until you close it.",
+          );
+          onFormChange(updated);
+        }}
+      />
 
       <FormStatusDialog
         form={confirmingStatus ? { ...form, response_count: responseCount } : null}
