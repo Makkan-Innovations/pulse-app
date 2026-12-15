@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CopyPlus, Loader2, Trash2, X } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
-import { duplicateForm, getForms, PartialSaveError, getForms, isFormClosed  } from "@/lib/forms-api";
+import { copyOfForm } from "@/lib/form-defaults";
+import { duplicateForm, getForms, isFormClosed, PartialSaveError } from "@/lib/forms-api";
 import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
 import { EmptyFormsState } from "@/components/forms/empty-forms-state"; // NEW
 import { RespondentForms } from "@/components/forms/respondent-forms";
@@ -33,10 +34,8 @@ function duplicateErrorMessage(err: unknown): string {
   return "Could not duplicate the form. Please try again.";
 }
 
-export default function FormsPage() {
-  const router = useRouter();
-
 function CreatorFormsPage() {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | FormStatus>("all");
 
