@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Trash2, X } from "lucide-react";
-import { getForms, isFormClosed } from "@/lib/forms-api";
+import { useRouter } from "next/navigation";
+import { CopyPlus, Loader2, Trash2, X } from "lucide-react";
+import { ApiError } from "@/lib/api-client";
+import { copyOfForm } from "@/lib/form-defaults";
+import { duplicateForm, getForms, isFormClosed, PartialSaveError } from "@/lib/forms-api";
 import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
 import { EmptyFormsState } from "@/components/forms/empty-forms-state"; // NEW
 import { RespondentForms } from "@/components/forms/respondent-forms";
@@ -21,8 +24,18 @@ function displayStatus(form: Form): FormStatus {
   return isFormClosed(form) ? "closed" : form.status;
 }
 
+/** Turns a failed duplicate into a message the user can act on. */
+function duplicateErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 0) return "Could not reach the server. Check your connection and try again.";
+    if (err.status === 403) return "You don't have permission to create forms.";
+    if (err.status === 404) return "That form no longer exists. Reload the page to see your latest forms.";
+  }
+  return "Could not duplicate the form. Please try again.";
+}
 
 function CreatorFormsPage() {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | FormStatus>("all");
 
@@ -43,6 +56,38 @@ function CreatorFormsPage() {
   // Where focus goes when the notice is closed (its ✕ button disappears)
   const headingRef = useRef<HTMLHeadingElement>(null);
   const justDeletedRef = useRef(false);
+
+  // The form being copied right now (null = none). One at a time, so
+  // every Duplicate button is disabled while a copy is being made.
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [duplicateError, setDuplicateError] = useState<{
+    message: string;
+    /** Set when a partial copy exists, so the user can open and check it */
+    copyId?: string;
+  } | null>(null);
+
+  async function handleDuplicate(form: Form) {
+    setNotice(null);
+    setDuplicateError(null);
+    setDuplicatingId(form.form_id);
+    try {
+      const copy = await duplicateForm(form.form_id);
+      // A copy is a draft, and drafts open in the builder — the first
+      // thing people do with a copy is rename and change it
+      router.push(`/forms/${copy.form_id}`);
+    } catch (err) {
+      if (err instanceof PartialSaveError) {
+        setDuplicateError({
+          message: "The copy was created, but not every question was copied.",
+          copyId: err.formId,
+        });
+      } else {
+        setDuplicateError({ message: duplicateErrorMessage(err) });
+      }
+      setDuplicatingId(null);
+    }
+    // On success the button stays "busy" until the builder opens
+  }
 
   function dismissNotice() {
     setNotice(null);
@@ -143,6 +188,31 @@ function CreatorFormsPage() {
             </div>
           )}
         </div>
+
+        {duplicateError && (
+          <div
+            role="alert"
+            className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 py-2 pr-2 pl-4 text-sm font-medium text-red-700"
+          >
+            <p>
+              {duplicateError.message}{" "}
+              {duplicateError.copyId && (
+                <Link href={`/forms/${duplicateError.copyId}`} className="underline hover:text-red-800">
+                  Open the copy to check it
+                </Link>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => setDuplicateError(null)}
+              aria-label="Dismiss error"
+              title="Dismiss"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-red-700 transition hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700/40"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {/* NEW: empty state replaces the filters and table */}
         {hasNoForms ? (
@@ -276,13 +346,28 @@ function CreatorFormsPage() {
                             )}
                             <button
                               type="button"
+                              onClick={() => handleDuplicate(form)}
+                              disabled={duplicatingId !== null}
+                              aria-busy={duplicatingId === form.form_id}
+                              aria-label={`Duplicate ${form.title.trim() || "Untitled form"}`}
+                              title={duplicatingId === form.form_id ? "Duplicating…" : "Duplicate form"}
+                              className="ml-3 inline-flex h-8 w-8 items-center justify-center rounded-lg align-middle text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#050d63]/30 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {duplicatingId === form.form_id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <CopyPlus className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 setNotice(null);
                                 setFormToDelete(form);
                               }}
                               aria-label={`Delete ${form.title.trim() || "Untitled form"}`}
                               title="Delete form"
-                              className="ml-3 inline-flex h-8 w-8 items-center justify-center rounded-lg align-middle text-red-600 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/40"
+                              className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg align-middle text-red-600 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/40"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>

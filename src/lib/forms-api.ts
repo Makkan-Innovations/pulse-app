@@ -1,5 +1,6 @@
 import * as mock from "@/lib/mock-api";
 import { ApiError, apiDownload, apiRequest } from "@/lib/api-client";
+import { copyOfForm } from "@/lib/form-defaults";
 import {
   completedFormFromApi,
   formFromApi,
@@ -185,6 +186,19 @@ export async function updateForm(id: string, updates: Partial<Form>): Promise<Fo
   });
   if (updates.questions) await syncQuestions(id, next);
   return getFormById(id);
+}
+
+/**
+ * Makes an editable draft copy of a form and returns it.
+ * GET /forms has no questions, so the full form is loaded first; then
+ * createForm does POST /forms and adds each question. Like createForm,
+ * this throws PartialSaveError if the copy exists but not every question
+ * made it across.
+ */
+export async function duplicateForm(id: string): Promise<Form> {
+  const original = await getFormById(id);
+  if (!original) throw new ApiError("Form not found", 404);
+  return createForm(copyOfForm(original));
 }
 
 /** DELETE /forms/{id} (soft delete: responses are kept) */
