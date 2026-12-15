@@ -34,7 +34,7 @@ function deleteErrorMessage(err: unknown): string {
  *
  * Open it by passing a form; close it by setting that back to null.
  * The backend soft-deletes (DELETE /forms/{id} sets deletedAt), so the
- * responses are kept on the server even though the form disappears here.
+ * form and its responses can be restored from "Recently deleted".
  */
 export function DeleteFormDialog({
   form,
@@ -94,9 +94,9 @@ export function DeleteFormDialog({
           <DialogTitle>Delete &ldquo;{title}&rdquo;?</DialogTitle>
           <DialogDescription>
             It will be removed from your forms
-            {responses > 0 &&
-              `, and you will no longer be able to see its ${responses} ${responses === 1 ? "response" : "responses"}`}
-            . This cannot be undone.
+            {responses > 0 && `, along with its ${responses} ${responses === 1 ? "response" : "responses"}`}
+            {form?.status === "published" && ", and its link will stop accepting responses"}
+            . You can restore it from Recently deleted.
           </DialogDescription>
         </DialogHeader>
 
