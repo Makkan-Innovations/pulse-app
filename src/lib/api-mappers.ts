@@ -52,6 +52,8 @@ export interface ApiForm {
   slug?: string | null;
   settings: ApiFormSettings | null;
   version: number;
+  /** ID of the user who created the form. */
+  ownerId?: string | null;
   createdAt?: string;
   /** Set on soft-deleted forms (GET /forms/deleted). */
   deletedAt?: string | null;
@@ -236,6 +238,7 @@ export function formFromApi(api: ApiForm, questions: ApiQuestion[] = []): Form {
     },
     questions: ordered.map(questionFromApi),
     share_slug: api.slug ?? undefined,
+    owner_id: api.ownerId ?? undefined,
     created_at: api.createdAt,
     deleted_at: api.deletedAt ?? undefined,
     response_count: api.responseCount,
