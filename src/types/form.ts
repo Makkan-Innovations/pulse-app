@@ -59,6 +59,8 @@ export interface Form {
   questions: FormQuestion[];
   /** Set when the form is published. Public link: /f/{share_slug} */
   share_slug?: string;
+  /** ID of the user who created the form. Admins look up the name via GET /users. */
+  owner_id?: string;
   created_at?: string; // ISO date
   /** When it was deleted; only on GET /forms/deleted. */
   deleted_at?: string;

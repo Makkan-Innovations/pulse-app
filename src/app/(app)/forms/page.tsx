@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, CopyPlus, Loader2, Trash2, X } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
 import { duplicateForm, getForms, isFormClosed, PartialSaveError, restoreForm } from "@/lib/forms-api";
+import { listUsers } from "@/lib/admin-api";
+import { FormOwnerCell, type OwnerLookup } from "@/components/forms/form-owner-cell";
 import { DeleteFormDialog } from "@/components/forms/delete-form-dialog";
 import { DeletedForms } from "@/components/forms/deleted-forms";
 import { restoreErrorMessage } from "@/components/forms/restore-form-dialog";
@@ -53,6 +55,10 @@ function formHref(form: Form): string {
 
 function CreatorFormsPage() {
   const router = useRouter();
+  const { user } = useAuth();
+  // Admins see every form (GET /forms), so they get an Owner column
+  const isAdmin = user?.role?.toLowerCase() === "admin";
+  const [owners, setOwners] = useState<OwnerLookup>({ status: "loading" });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | FormStatus>("all");
 
@@ -180,6 +186,23 @@ function CreatorFormsPage() {
 
     loadForms();
   }, [reloadKey]);
+
+  // Admins only: load users once so each form's ownerId can show a name.
+  // Kept apart from the forms request so a failure here never hides the forms.
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    listUsers()
+      .then((users) => {
+        if (!cancelled) setOwners({ status: "ready", byId: new Map(users.map((u) => [u.id, u])) });
+      })
+      .catch(() => {
+        if (!cancelled) setOwners({ status: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
 
   // Filter forms based on search and selected status
   const filteredForms = useMemo(() => {
@@ -394,10 +417,11 @@ function CreatorFormsPage() {
                 </div>
               ) : filteredForms.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-sm">
+                  <table className={`w-full text-left text-sm ${isAdmin ? "min-w-[900px]" : "min-w-[720px]"}`}>
                     <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="px-6 py-4 font-semibold">Form</th>
+                        {isAdmin && <th className="px-4 py-4 font-semibold">Owner</th>}
                         <th className="px-4 py-4 font-semibold">Status</th>
                         <th className="px-4 py-4 font-semibold">Responses</th>
                         <th className="px-4 py-4 font-semibold">Created</th>
@@ -417,6 +441,11 @@ function CreatorFormsPage() {
                               {form.type.replace("_", " ")}
                             </p>
                           </td>
+                          {isAdmin && (
+                            <td className="max-w-[220px] px-4 py-5">
+                              <FormOwnerCell ownerId={form.owner_id} owners={owners} currentUserId={user?.id} />
+                            </td>
+                          )}
                           <td className="px-4 py-5">
                             <span
                               className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusStyles[displayStatus(form)]}`}
