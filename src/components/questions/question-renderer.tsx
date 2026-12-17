@@ -9,11 +9,6 @@ interface QuestionRendererProps {
   /** Unique prefix so ids never clash (e.g. builder preview + page). */
   idPrefix: string;
   uploadFile?: (file: File) => Promise<FileAnswer>;
-  /**
-   * One level below the form title's heading, so screen-reader users who
-   * jump between headings never find a gap (h1 → h3). Default 3.
-   */
-  headingLevel?: 2 | 3;
 }
 
 /**
@@ -29,10 +24,8 @@ export function QuestionRenderer({
   error,
   idPrefix,
   uploadFile,
-  headingLevel = 3,
 }: QuestionRendererProps) {
   const Input = questionRegistry[question.type];
-  const Heading = headingLevel === 2 ? "h2" : "h3";
 
   const base = `${idPrefix}-${question.id}`;
   const ids = {
@@ -62,7 +55,7 @@ export function QuestionRenderer({
         error ? "border-red-200" : "border-slate-200"
       }`}
     >
-      <Heading
+      <h3
         id={ids.label}
         className="break-words text-base font-semibold text-slate-900 sm:text-[17px]"
       >
@@ -77,7 +70,7 @@ export function QuestionRenderer({
           </span>
         )}
         {question.required && <span className="sr-only"> (required)</span>}
-      </Heading>
+      </h3>
 
       {question.help_text && (
         <p id={ids.help} className="mt-1 break-words text-sm text-slate-600">

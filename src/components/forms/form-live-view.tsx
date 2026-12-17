@@ -1,15 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Check, Copy, Lock, Mail } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 
-import { DeadlineDialog } from "@/components/forms/deadline-dialog";
-import { FormStatusDialog } from "@/components/forms/form-status-dialog";
 import { Badge } from "@/components/ui/badge";
 import { useShareLink } from "@/hooks/use-share-link";
-import { sendFormInvitations } from "@/lib/invitations-api";
 import type { Form } from "@/types/form";
 
 // "2026-10-20" -> "20 October 2026"
@@ -25,16 +20,11 @@ const infoCard =
   "flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const infoLabel =
   "text-[11px] font-semibold uppercase tracking-wider text-slate-500";
+const infoLink =
+  "mt-3 w-fit text-xs font-semibold text-[#050d63] underline underline-offset-2";
 
 export function FormLiveView({ form }: { form: Form }) {
-  const router = useRouter();
   const { shareLink, status, copied, copy } = useShareLink(form);
-  // Open while the "Close form?" confirmation is showing
-  const [confirmingClose, setConfirmingClose] = useState(false);
-  // The deadline can change here (Change deadline), so keep the latest
-  const [deadline, setDeadline] = useState(form.settings.deadline);
-  const [editingDeadline, setEditingDeadline] = useState(false);
-  const [deadlineNotice, setDeadlineNotice] = useState<string | null>(null);
   const displayLink =
     status === "ready"
       ? shareLink.replace(/^https?:\/\//, "")
@@ -42,32 +32,11 @@ export function FormLiveView({ form }: { form: Form }) {
         ? "Share link unavailable — reload to try again"
         : "Getting the share link…";
 
-  // copy() resolves false when the browser blocks the clipboard
-  // (e.g. a non-HTTPS staging URL) — tell the user instead of doing nothing
-  const [copyFailed, setCopyFailed] = useState(false);
-  const [sendingInvitations, setSendingInvitations] = useState(false);
-  const [invitationNotice, setInvitationNotice] = useState<string | null>(null);
-  const [invitationError, setInvitationError] = useState<string | null>(null);
-
   async function handleCopy() {
-    setCopyFailed(!(await copy()));
+    await copy();
   }
 
-  async function handleSendInvitations() {
-    setSendingInvitations(true);
-    setInvitationNotice(null);
-    setInvitationError(null);
-    try {
-      const result = await sendFormInvitations(form.form_id);
-      setInvitationNotice(`${result.sentCount} invitation${result.sentCount === 1 ? "" : "s"} sent.`);
-    } catch (error) {
-      setInvitationError(error instanceof Error ? error.message : "Could not send invitations.");
-    } finally {
-      setSendingInvitations(false);
-    }
-  }
-
-  const { anonymous } = form.settings;
+  const { deadline, anonymous } = form.settings;
 
   return (
     <main className="w-full flex-1">
@@ -85,16 +54,7 @@ export function FormLiveView({ form }: { form: Form }) {
           </div>
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-          <button
-            type="button"
-            onClick={() => setConfirmingClose(true)}
-            // Phones: its own full-width row under the other two buttons
-            className="order-last inline-flex h-11 basis-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 sm:order-none sm:basis-auto"
-          >
-            <Lock className="h-4 w-4" aria-hidden="true" />
-            Close form
-          </button>
+        <div className="flex w-full items-center gap-3 sm:w-auto">
           <Link
             href="/forms"
             className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 sm:flex-none"
@@ -154,36 +114,7 @@ export function FormLiveView({ form }: { form: Form }) {
               </a>
             )}
           </div>
-
-          <p role="status" className="mt-3 min-h-5 text-sm text-red-600">
-            {copyFailed &&
-              "Could not copy automatically — select the link above and copy it."}
-          </p>
         </div>
-
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-semibold text-slate-900">Email invitations</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              {form.settings.invitation_recipient_mode === "selected"
-                ? `${form.settings.invitation_recipient_ids?.length ?? 0} selected respondent${form.settings.invitation_recipient_ids?.length === 1 ? "" : "s"}.`
-                : "All active respondent accounts will be invited."}
-            </p>
-            <p role="status" className="mt-2 min-h-5 text-sm text-green-700">
-              {invitationNotice}
-            </p>
-            {invitationError && <p role="alert" className="text-sm text-red-600">{invitationError}</p>}
-          </div>
-          <button
-            type="button"
-            onClick={handleSendInvitations}
-            disabled={sendingInvitations}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#050d63] px-4 text-sm font-semibold text-white transition hover:bg-[#0a1580] disabled:cursor-wait disabled:opacity-60"
-          >
-            <Mail className="h-4 w-4" />
-            {sendingInvitations ? "Sending…" : "Send invitations"}
-          </button>
-        </section>
 
         {/* Info cards */}
         <div className="grid gap-4 md:grid-cols-3">
@@ -202,30 +133,18 @@ export function FormLiveView({ form }: { form: Form }) {
           </div>
 
           <div className={infoCard}>
-            <div className="flex items-center justify-between gap-2">
-              <p className={infoLabel}>Closes on</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setDeadlineNotice(null);
-                  setEditingDeadline(true);
-                }}
-                className="text-xs font-semibold text-[#050d63] hover:underline"
-              >
-                Change<span className="sr-only"> deadline</span>
-              </button>
-            </div>
+            <p className={infoLabel}>Closes on</p>
             <p className="mt-2 text-lg font-semibold text-slate-900">
               {deadline ? formatDate(deadline) : "No deadline"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {deadline
-                ? "Responses stop automatically — or close it sooner above"
-                : "Stays open until you close it (button above)"}
+                ? "Responses stop automatically"
+                : "Stays open until you close it"}
             </p>
-            <p role="status" className="mt-1 text-xs font-medium text-green-700">
-              {deadlineNotice ?? ""}
-            </p>
+            <button type="button" className={infoLink}>
+              See what respondents get after it closes
+            </button>
           </div>
 
           <div className={infoCard}>
@@ -241,29 +160,6 @@ export function FormLiveView({ form }: { form: Form }) {
           </div>
         </div>
       </div>
-
-      <DeadlineDialog
-        form={editingDeadline ? { ...form, settings: { ...form.settings, deadline } } : null}
-        onClose={() => setEditingDeadline(false)}
-        onChanged={(updated) => {
-          setDeadline(updated.settings.deadline);
-          setEditingDeadline(false);
-          setDeadlineNotice(
-            updated.settings.deadline
-              ? `Deadline changed to ${formatDate(updated.settings.deadline)}.`
-              : "Deadline removed. The form stays open until you close it.",
-          );
-        }}
-      />
-
-      <FormStatusDialog
-        form={confirmingClose ? form : null}
-        action="close"
-        onClose={() => setConfirmingClose(false)}
-        // A closed form only has results left — the same place
-        // /forms/{id} sends closed forms when it loads
-        onChanged={(closed) => router.replace(`/forms/${closed.form_id}/results`)}
-      />
     </main>
   );
 }

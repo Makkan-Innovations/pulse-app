@@ -1,20 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Inbox } from "lucide-react";
 
-import { AiInsightsPanel } from "@/components/results/ai-insights-panel";
 import { IndividualResponses } from "@/components/results/individual-responses";
 import { ResultsHeader } from "@/components/results/results-header";
 import { ResultsSummary } from "@/components/results/results-summary";
 import { ResultsSkeleton } from "@/components/shared/loading-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useFormInsights } from "@/hooks/use-form-insights";
 import { getFormById, getFormResponses } from "@/lib/forms-api";
 import type { Form, FormResponse } from "@/types/form";
-import type { Sentiment } from "@/types/insights";
 
 type State =
   | { kind: "loading" }
@@ -50,24 +47,6 @@ export default function FormResultsPage() {
     };
   }, [id]);
 
-  // The AI analysis loads on its own: slow or missing analysis never
-  // holds up the charts and answers. No responses → nothing to analyse.
-  const hasResponses = state.kind === "ready" && state.responses.length > 0;
-  const { insights, retry } = useFormInsights(id, hasResponses);
-
-  // "responseId:questionId" → sentiment, so each badge is one lookup
-  const sentimentMap = useMemo(() => {
-    const map = new Map<string, Sentiment>();
-    if (insights.kind === "ready") {
-      for (const s of insights.sentiments) map.set(`${s.responseId}:${s.questionId}`, s.sentiment);
-    }
-    return map;
-  }, [insights]);
-  const sentimentOf = useCallback(
-    (responseId: string, questionId: string) => sentimentMap.get(`${responseId}:${questionId}`),
-    [sentimentMap],
-  );
-
   if (state.kind === "loading") {
     return <ResultsSkeleton />;
   }
@@ -87,15 +66,7 @@ export default function FormResultsPage() {
 
   return (
     <main className="w-full flex-1">
-      <ResultsHeader
-        form={form}
-        responseCount={responses.length}
-        // Closing/reopening changes the badge, the Copy link button and
-        // the empty-state text, so the page keeps the updated form
-        onFormChange={(updated) =>
-          setState((prev) => (prev.kind === "ready" ? { ...prev, form: updated } : prev))
-        }
-      />
+      <ResultsHeader form={form} responseCount={responses.length} />
 
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-8">
         {responses.length === 0 ? (
@@ -126,12 +97,11 @@ export default function FormResultsPage() {
               <TabsTrigger value="summary" className={tabClass}>Summary</TabsTrigger>
               <TabsTrigger value="individual" className={tabClass}>Individual responses</TabsTrigger>
             </TabsList>
-            <TabsContent value="summary" className="mt-5 space-y-4 sm:space-y-6">
-              <AiInsightsPanel insights={insights} onRetry={retry} />
-              <ResultsSummary form={form} responses={responses} sentimentOf={sentimentOf} />
+            <TabsContent value="summary" className="mt-5">
+              <ResultsSummary form={form} responses={responses} />
             </TabsContent>
             <TabsContent value="individual" className="mt-5">
-              <IndividualResponses form={form} responses={responses} sentimentOf={sentimentOf} />
+              <IndividualResponses form={form} responses={responses} />
             </TabsContent>
           </Tabs>
         )}

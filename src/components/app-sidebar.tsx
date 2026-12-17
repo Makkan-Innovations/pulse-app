@@ -36,14 +36,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
 
   // Admins get the extra "Admin" link (works for "admin" or "Admin")
-  const role = user?.role?.toLowerCase();
-  const isAdmin = role === "admin";
-  const isRespondent = role === "respondent";
-  const items = isRespondent
-    ? [{ label: "My forms", href: "/forms" }]
-    : isAdmin
-      ? [...navItems, adminItem]
-      : navItems;
+  const isAdmin = user?.role?.toLowerCase() === "admin";
+  const items = isAdmin ? [...navItems, adminItem] : navItems;
 
   function handleSignOut() {
     onNavigate?.();
@@ -98,8 +92,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             >
               {user?.name || user?.email}
             </p>
-            {/* slate-600, not 500: 500 on this grey card is under 4.5:1 */}
-            <p className="truncate text-xs capitalize text-slate-600">
+            <p className="truncate text-xs capitalize text-slate-500">
               {user?.role}
             </p>
           </div>

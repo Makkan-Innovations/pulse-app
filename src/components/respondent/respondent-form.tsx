@@ -3,23 +3,15 @@
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleCheck, History, LoaderCircle } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
-import { AlreadyRespondedState } from "@/components/respondent/already-responded-state";
 import { QuestionRenderer } from "@/components/questions/question-renderer";
 import { SignInRequiredDialog } from "@/components/respondent/sign-in-required-dialog";
 import { SubmissionError } from "@/components/respondent/submission-error";
-import { useSavedAnswers } from "@/hooks/use-saved-answers";
 import { ApiError } from "@/lib/api-client";
+import { submitResponse, uploadFileAnswer } from "@/lib/forms-api";
 import {
-  formIdentifiesRespondent,
-  submitResponse,
-  uploadFileAnswer,
-} from "@/lib/forms-api";
-import { formatDateTime } from "@/lib/answer-format";
-import {
-  asksForEmail,
   isEmptyAnswer,
   mapApiAnswerErrors,
   toSubmitAnswers,
@@ -36,58 +28,30 @@ interface RespondentFormProps {
    */
   mode: "live" | "preview";
   onSubmitted?: (response: FormResponse) => void;
-  /** Inside the /embed widget: smaller title, and the site's project key is sent. */
-  embed?: { projectKey: string };
 }
 
 type Banner = { title: string; messages: string[]; needsSignIn?: boolean } | null;
 
-export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFormProps) {
+export function RespondentForm({ form, mode, onSubmitted }: RespondentFormProps) {
   const idPrefix = useId();
   const pathname = usePathname();
   const isPreview = mode === "preview";
+
+  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [banner, setBanner] = useState<Banner>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasFailedOnce, setHasFailedOnce] = useState(false);
+  const [previewPassed, setPreviewPassed] = useState(false);
+  const [signInDismissed, setSignInDismissed] = useState(false);
 
   // Forms that record who responds reject anonymous submissions (401), so
   // tell signed-out visitors up front instead of after they've answered.
   // Wait for isLoading: until the session is read from storage we don't know.
   const { user, isLoading: authLoading } = useAuth();
-
-  // Answers are saved in this browser as people type (live form only),
-  // so a refresh or closed tab doesn't lose them
-  const { answers, setAnswers, restored, discard } = useSavedAnswers({
-    form,
-    owner: user?.id ?? "guest",
-    enabled: !isPreview,
-  });
-  // The "we restored your answers" notice, and its "Start over" confirm step
-  const [showRestored, setShowRestored] = useState(restored !== null);
-  const [confirmingStartOver, setConfirmingStartOver] = useState(false);
-  const hasFileQuestions = form.questions.some((q) => q.type === "file_upload");
-
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [banner, setBanner] = useState<Banner>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [hasFailedOnce, setHasFailedOnce] = useState(false);
-  const [alreadyResponded, setAlreadyResponded] = useState(false);
-  const [previewPassed, setPreviewPassed] = useState(false);
-  const [signInDismissed, setSignInDismissed] = useState(false);
-
-  // Same rule decides whether our token is sent with the answers
-  const formNeedsSignIn = formIdentifiesRespondent(form.settings);
+  const formNeedsSignIn = !form.settings.anonymous || form.settings.one_response;
   const showSignInDialog =
     !isPreview && formNeedsSignIn && !authLoading && !user && !signInDismissed;
-  const showRespondentIdentity =
-    !isPreview &&
-    !embed &&
-    !form.settings.anonymous &&
-    user?.role?.toLowerCase() === "respondent";
-
-  // An anonymous form that asks for an email can still identify people:
-  // say so rather than promise anonymity the answers themselves undo.
-  const anonymousButAsksEmail =
-    form.settings.anonymous && form.questions.some(asksForEmail);
-
-  const hasRequired = form.questions.some((q) => q.required);
 
   const answeredCount = form.questions.filter(
     (q) => !isEmptyAnswer(answers[q.id] ?? null),
@@ -113,16 +77,6 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         return next;
       });
     }
-  }
-
-  function startOver() {
-    // Clearing the answers also clears the saved copy (saving nothing
-    // removes it) — see useSavedAnswers
-    setAnswers({});
-    setErrors({});
-    setBanner(null);
-    setShowRestored(false);
-    setConfirmingStartOver(false);
   }
 
   /** Scroll to and focus the first question with an error. */
@@ -162,11 +116,7 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
       const response = await submitResponse(
         form.form_id,
         toSubmitAnswers(form.questions, answers),
-        formNeedsSignIn,
-        embed?.projectKey,
       );
-      // Sent: the saved copy has done its job, don't leave it on the device
-      discard();
       onSubmitted?.(response);
     } catch (err) {
       if (err instanceof ApiError && err.status === 400 && err.details.length) {
@@ -185,10 +135,10 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
           needsSignIn: true,
         });
       } else if (err instanceof ApiError && err.status === 409) {
-        // Server confirms this user has already responded
-        discard();
-        setAlreadyResponded(true);
-        window.scrollTo({ top: 0 });
+        setBanner({
+          title: "You have already answered this form.",
+          messages: ["It accepts one response per person."],
+        });
       } else if (err instanceof ApiError && (err.status === 400 || err.status === 404)) {
         // Closed, past its deadline, or removed while they were answering
         setBanner({
@@ -216,17 +166,6 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
   // In the builder preview it sits under the builder's own h1, so h2.
   const TitleHeading = isPreview ? "h2" : "h1";
 
-  if (alreadyResponded && !isPreview) {
-    return (
-      <AlreadyRespondedState
-        formTitle={form.title}
-        settings={form.settings}
-        viewHref={!embed && form.share_slug ? `/f/${encodeURIComponent(form.share_slug)}/view` : undefined}
-        showBackLink={!embed && user?.role?.toLowerCase() === "respondent"}
-      />
-    );
-  }
-
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <SignInRequiredDialog
@@ -235,48 +174,27 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         returnPath={pathname}
       />
 
-      {showRespondentIdentity && user && (
-        <div className="flex items-start gap-3 rounded-xl border border-[#dce2fa] bg-[#f5f7ff] px-4 py-3 text-sm">
-          <div className="min-w-0">
-            <p className="font-medium text-slate-800">You are responding to this form as</p>
-            <p className="mt-0.5 break-words text-slate-600">
-              <span className="font-semibold text-slate-900">{user.name}</span>
-              <span> · {user.email}</span>
-            </p>
-          </div>
-        </div>
-      )}
-
       <div>
         {/* React 19 moves this <title> into <head>: the browser tab and
             screen readers' "page title" show the form's name */}
         {!isPreview && <title>{`${form.title || "Form"} | Pulse`}</title>}
         <TitleHeading
           className={
-            isPreview || embed
-              ? "break-words text-lg font-semibold text-slate-900 sm:text-xl"
+            isPreview
+              ? "break-words text-lg font-semibold text-slate-900"
               : "break-words text-[26px] font-semibold tracking-tight text-slate-900 sm:text-[32px]"
           }
         >
           {form.title || "Untitled form"}
         </TitleHeading>
         {form.description && (
-          <p className="mt-1.5 whitespace-pre-line break-words text-slate-500">{form.description}</p>
+          <p className="mt-1.5 break-words text-slate-500">{form.description}</p>
         )}
         <p className="mt-1.5 text-sm text-slate-500">
           {form.questions.length}{" "}
           {form.questions.length === 1 ? "question" : "questions"}
-          {form.settings.anonymous &&
-            (anonymousButAsksEmail
-              ? " · Your account is not linked to your answers, but this form asks for your email address, which the form owner will see."
-              : " · Your answers are not linked to your name.")}
+          {form.settings.anonymous && " · Your answers are not linked to your name."}
         </p>
-        {hasRequired && (
-          <p className="mt-1 text-sm text-slate-500">
-            <span className="text-red-600" aria-hidden="true">*</span> Required
-            <span className="sr-only">: questions marked with an asterisk need an answer.</span>
-          </p>
-        )}
       </div>
 
       {/* Progress */}
@@ -293,57 +211,6 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
           style={{ width: `${progress}%` }}
         />
       </div>
-
-      {showRestored && restored && (
-        <div
-          role="status"
-          className="flex flex-col gap-3 rounded-2xl border border-[#c9d2fb] bg-[#eef1fd] px-4 py-3 text-sm text-slate-700 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="flex items-start gap-2">
-            <History className="mt-0.5 h-4 w-4 shrink-0 text-[#050d63]" aria-hidden="true" />
-            <span>
-              {confirmingStartOver ? (
-                "Clear all your answers and start again?"
-              ) : (
-                <>
-                  Welcome back — we restored {restored.count}{" "}
-                  {restored.count === 1 ? "answer" : "answers"} you saved on{" "}
-                  {formatDateTime(restored.savedAt)}.
-                  {hasFileQuestions && " Files aren’t saved, so attach them again."}
-                </>
-              )}
-            </span>
-          </p>
-          <div className="flex shrink-0 gap-2">
-            {confirmingStartOver ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingStartOver(false)}
-                  className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 font-semibold text-slate-900 hover:bg-slate-50"
-                >
-                  Keep them
-                </button>
-                <button
-                  type="button"
-                  onClick={startOver}
-                  className="inline-flex h-9 items-center rounded-lg bg-red-600 px-3 font-semibold text-white hover:bg-red-700"
-                >
-                  Clear answers
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmingStartOver(true)}
-                className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 font-semibold text-slate-900 hover:bg-slate-50"
-              >
-                Start over
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       {banner && <SubmissionError title={banner.title} messages={banner.messages} />}
       {banner?.needsSignIn && (
@@ -373,7 +240,6 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
         <QuestionRenderer
           key={question.id}
           idPrefix={idPrefix}
-          headingLevel={isPreview ? 3 : 2}
           question={question}
           value={answers[question.id] ?? null}
           onChange={(value) => handleChange(question.id, value)}
@@ -381,8 +247,7 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
           uploadFile={
             isPreview
               ? undefined
-              : (file) =>
-                  uploadFileAnswer(form.form_id, question.id, file, formNeedsSignIn, embed?.projectKey)
+              : (file) => uploadFileAnswer(form.form_id, question.id, file)
           }
         />
       ))}
@@ -393,11 +258,8 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
             type="submit"
             disabled={isSubmitting}
             aria-busy={isSubmitting}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#050d63] px-6 text-sm font-semibold text-white transition hover:bg-[#0a1580] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-[#050d63] px-6 text-sm font-semibold text-white transition hover:bg-[#0a1580] disabled:opacity-60"
           >
-            {isSubmitting && (
-              <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-            )}
             {isSubmitting
               ? "Submitting…"
               : hasFailedOnce
@@ -407,16 +269,9 @@ export function RespondentForm({ form, mode, onSubmitted, embed }: RespondentFor
                   : "Submit answers"}
           </button>
           <small className="text-slate-500">
-            {isPreview ? (
-              "Preview only — answers are not sent."
-            ) : (
-              <>
-                You cannot change your answers after submitting.
-                <br />
-                Your answers are saved on this device until you submit
-                {hasFileQuestions && " (files aren’t)"}.
-              </>
-            )}
+            {isPreview
+              ? "Preview only — answers are not sent."
+              : "You cannot change your answers after submitting."}
           </small>
         </div>
       )}
