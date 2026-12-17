@@ -9,8 +9,6 @@ export function BarList({
   rows: { label: string; count: number }[];
   total: number; // what percentages are out of
 }) {
-  const max = Math.max(1, ...rows.map((r) => r.count));
-
   return (
     <ul className="flex flex-col gap-3.5">
       {rows.map((row) => {
@@ -30,7 +28,8 @@ export function BarList({
             >
               <div
                 className="h-full rounded-full bg-[#050d63]"
-                style={{ width: `${(row.count / max) * 100}%` }}
+                // Same scale as the % label: a 33% row fills a third of the track
+                style={{ width: `${total ? (row.count / total) * 100 : 0}%` }}
               />
             </div>
           </li>

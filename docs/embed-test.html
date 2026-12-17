@@ -1,0 +1,61 @@
+<!doctype html>
+<!--
+  FE-21 test page: pretends to be a customer's website that embeds the
+  Pulse feedback widget. Serve it from a DIFFERENT port than the app so the
+  iframe is genuinely cross-site, e.g. from the project folder:
+
+    npx serve docs -l 5500          (or: python -m http.server 5500 -d docs)
+
+  then open
+    http://localhost:5500/embed-test.html?app=http://localhost:3000&slug=<form-slug>&key=<project-key>
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embed test: Acme Store</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; background: #f4f4f5; color: #18181b; }
+      header { background: #18181b; color: #fff; padding: 16px 24px; font-weight: 600; }
+      main { max-width: 760px; margin: 32px auto; padding: 0 16px; }
+      .card { background: #fff; border: 1px solid #e4e4e7; border-radius: 16px; overflow: hidden; }
+      iframe { display: block; width: 100%; height: 480px; border: 0; transition: height 0.15s; }
+      #log { font: 12px ui-monospace, monospace; color: #52525b; margin-top: 12px; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <header>Acme Store (a site that is not Pulse)</header>
+    <main>
+      <h1>Tell us what you think</h1>
+      <p>The box below is the Pulse widget in an iframe from another origin.</p>
+
+      <div class="card">
+        <!-- This is the whole embed snippet: an iframe + the resize listener below -->
+        <iframe id="pulse-widget" title="Feedback form" loading="lazy"></iframe>
+      </div>
+      <div id="log"></div>
+    </main>
+
+    <script>
+      const params = new URLSearchParams(location.search);
+      const app = params.get("app") || "http://localhost:3000";
+      const slug = params.get("slug") || "demo";
+      const key = params.get("key") || "";
+
+      const frame = document.getElementById("pulse-widget");
+      frame.src = `${app}/embed/${encodeURIComponent(slug)}?key=${encodeURIComponent(key)}`;
+
+      const log = (text) => (document.getElementById("log").textContent += text + "\n");
+      log("iframe src: " + frame.src);
+
+      // The widget reports its height; resize the iframe to fit it.
+      window.addEventListener("message", (event) => {
+        // Only trust messages from the Pulse app's origin
+        if (event.origin !== new URL(app).origin) return;
+        const msg = event.data;
+        if (msg?.type === "pulse:resize") frame.style.height = msg.height + "px";
+        if (msg?.type === "pulse:submitted") log("Widget says: response submitted");
+      });
+    </script>
+  </body>
+</html>

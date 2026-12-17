@@ -36,8 +36,13 @@ function write<T>(key: string, value: T) {
   }
 }
 
+const DELETED_KEY = "pulse_mock_deleted_forms";
+
 const loadForms = () => read<Form[]>(FORMS_KEY, mockForms);
 const saveForms = (forms: Form[]) => write(FORMS_KEY, forms);
+// Soft-deleted forms, newest first, like GET /forms/deleted
+const loadDeleted = () => read<Form[]>(DELETED_KEY, []);
+const saveDeleted = (forms: Form[]) => write(DELETED_KEY, forms);
 const loadResponses = () => read<FormResponse[]>(RESPONSES_KEY, mockResponses);
 const saveResponses = (r: FormResponse[]) => write(RESPONSES_KEY, r);
 
@@ -94,10 +99,38 @@ export async function updateForm(
 
 export async function deleteForm(id: string): Promise<boolean> {
   const forms = loadForms();
-  const next = forms.filter((form) => form.form_id !== id);
-  if (next.length === forms.length) return false;
-  saveForms(next);
+  const form = forms.find((f) => f.form_id === id);
+  if (!form) return false;
+  saveForms(forms.filter((f) => f.form_id !== id));
+  saveDeleted([{ ...form, deleted_at: new Date().toISOString() }, ...loadDeleted()]);
   return true;
+}
+
+export async function getDeletedForms(): Promise<Form[]> {
+  return loadDeleted();
+}
+
+export async function restoreForm(id: string): Promise<Form> {
+  const deleted = loadDeleted();
+  const form = deleted.find((f) => f.form_id === id);
+  if (!form) throw new ApiError("Form not found", 404);
+  const restored: Form = { ...form, deleted_at: undefined };
+  saveDeleted(deleted.filter((f) => f.form_id !== id));
+  saveForms([restored, ...loadForms()]);
+  return restored;
+}
+
+/** Like PATCH /forms/{id}/status: only PUBLISHED ↔ CLOSED is allowed. */
+export async function setFormStatus(id: string, status: "published" | "closed"): Promise<Form> {
+  const forms = loadForms();
+  const form = forms.find((f) => f.form_id === id);
+  if (!form) throw new ApiError("Form not found", 404);
+  if (form.status === "draft") {
+    throw new ApiError(`Cannot change form status from DRAFT to ${status.toUpperCase()}`, 400);
+  }
+  form.status = status;
+  saveForms(forms);
+  return form;
 }
 
 /** Like POST /forms/{id}/publish — repeated calls keep the same slug. */

@@ -33,10 +33,9 @@ function getResetErrorMessage(err: unknown, step: Step): string {
       case 0:
         return "We could not reach the server. Check your connection and try again — the server may take up to a minute to wake up.";
       case 404:
-        // The reset endpoints don't exist on the backend yet
-        return "Password reset is not available yet. Contact your administrator to reset your password.";
+        return "The password reset service is unavailable on this server. Try again later or contact your administrator.";
       case 429:
-        return "Too many attempts. Wait a few minutes and try again.";
+        return "Too many requests. Wait before trying again or request a new code after the cooldown.";
       case 400:
         if (step === "code") return "That code is wrong or has expired. Check the email or request a new code.";
         if (step === "password") {
@@ -98,7 +97,7 @@ export default function ForgotPasswordPage() {
       await requestPasswordReset(email.trim());
       setCode("");
       setCooldown(RESEND_COOLDOWN_SECONDS);
-      setNotice("A new code is on its way. Codes from earlier emails no longer work.");
+      setNotice("If an account exists for this email, a new code has been sent. Check your email for a valid code; codes expire in 10 minutes.");
     });
   }
 

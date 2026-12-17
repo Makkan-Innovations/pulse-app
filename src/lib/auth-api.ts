@@ -16,20 +16,17 @@ export function getCurrentUser(): Promise<User> {
 }
 
 /* ---------- Password reset ----------
+ * Public API contract:
+ *   1. POST /auth/forgot-password { email } → generic success
+ *   2. POST /auth/verify-reset-code { email, code } → { resetToken }
+ *   3. POST /auth/reset-password { resetToken, newPassword } → success
  *
- * ⚠️ PROPOSED CONTRACT — NOT ON THE BACKEND YET (checked 2026-12-04: the
- * Swagger spec only has /auth/login and /auth/me; these paths return 404).
- * Sent to the backend team for confirmation. When they ship, update the
- * paths/fields below to match — nothing else in the app needs to change.
+ * Codes and reset tokens expire after 10 minutes. Verification is limited to
+ * five attempts and resending is limited to once per minute. The real API
+ * keeps account existence private by returning the same forgot-password
+ * response for unknown and active accounts.
  *
- *   1. POST /auth/forgot-password  { email }               → 200 (always)
- *   2. POST /auth/verify-reset-code { email, code }        → { resetToken }
- *   3. POST /auth/reset-password   { resetToken, newPassword } → 200
- *
- * Until then:
- *   - real API: the calls 404 and the page says reset isn't available yet;
- *   - NEXT_PUBLIC_USE_MOCK_API=true: a fake backend below, so the whole
- *     flow can be clicked through. The mock code is always 123456.
+ * NEXT_PUBLIC_USE_MOCK_API=true uses the local mock below; its code is 123456.
  */
 
 const USE_MOCK_API = process.env.NEXT_PUBLIC_USE_MOCK_API === "true";

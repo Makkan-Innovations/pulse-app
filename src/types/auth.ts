@@ -9,6 +9,10 @@ export interface User {
   email: string;
   role: UserRole;
   created_at: string;
+  /** Account status returned by the admin users endpoint. */
+  status?: string;
+  /** Number of forms owned by this user, returned by the admin users endpoint. */
+  formsOwned?: number;
 }
 
 // `data` returned by POST /auth/login
