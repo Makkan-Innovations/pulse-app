@@ -15,8 +15,8 @@ export function AnalysisPendingState() {
       <div>
         <p className="text-sm font-medium text-slate-900">Analysing responses…</p>
         <p className="mt-0.5 text-sm text-slate-600">
-          This can take a minute. The charts and answers below are ready now, and
-          sentiment labels will appear on written answers when it finishes.
+          This can take a minute, longer if the analysis service is waking up.
+          The charts and answers below are ready now.
         </p>
       </div>
     </div>
