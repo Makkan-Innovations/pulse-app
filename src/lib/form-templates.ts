@@ -1,13 +1,6 @@
 import { createEmptyForm, createQuestion } from "@/lib/form-defaults";
 import type { Form, FormQuestion, QuestionType } from "@/types/form";
 
-/*
- * FE-18: templates live in the frontend for now (mock). When the backend
- * templates endpoint lands (BE2-18, Sprint 6), load them from the API
- * instead and keep this file's shapes as the mapping target. Picking a
- * template opens the builder pre-filled; the first Save creates the draft.
- */
-
 export type TemplateId = "feedback" | "job_application" | "poll";
 
 export type Template = {
@@ -31,20 +24,18 @@ function q(
   };
 }
 
-// "YYYY-MM-DD" a number of days from today, in the creator's timezone
-// (toISOString() would give the UTC date, a day off late at night)
+// "YYYY-MM-DD" a number of days from today
 function daysFromNow(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return date.toISOString().slice(0, 10);
 }
 
 export const TEMPLATES: Template[] = [
   {
     id: "feedback",
     description:
-      "Anonymous by default, so people can be honest. For retros and pulse checks.",
+      "Anonymous by default, sentiment on. For retros and pulse checks.",
     build: () => ({
       ...createEmptyForm(),
       title: "Team feedback",
@@ -68,7 +59,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "job_application",
-    description: "Name, email and CV upload. One application per person.",
+    description: "Name, email and CV upload. One response per email.",
     build: () => ({
       ...createEmptyForm(),
       title: "Job application",

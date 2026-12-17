@@ -2,19 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  Check,
-  ChevronDown,
-  Copy,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Lock,
-  LockOpen,
-} from "lucide-react";
+import { Check, ChevronDown, Copy, Download, FileSpreadsheet, FileText } from "lucide-react";
 
-import { DeadlineDialog } from "@/components/forms/deadline-dialog";
-import { FormStatusDialog } from "@/components/forms/form-status-dialog";
 import { FormStatusBadge } from "@/components/forms/forms-status-badge";
 import {
   DropdownMenu,
@@ -23,33 +12,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useShareLink } from "@/hooks/use-share-link";
-import { ApiError } from "@/lib/api-client";
 import { exportResponses, type ExportFormat } from "@/lib/forms-api";
 import type { Form } from "@/types/form";
 
 const secondaryButton =
   "inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 sm:flex-none";
 
-export function ResultsHeader({
-  form,
-  responseCount,
-  onFormChange,
-}: {
-  form: Form;
-  responseCount: number;
-  /** Called with the updated form after it is closed or reopened. */
-  onFormChange: (form: Form) => void;
-}) {
+export function ResultsHeader({ form, responseCount }: { form: Form; responseCount: number }) {
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [confirmingStatus, setConfirmingStatus] = useState(false);
-  const [editingDeadline, setEditingDeadline] = useState(false);
-  // Announced after a close/reopen ("Form closed." / "Form reopened.")
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [exported, setExported] = useState<string | null>(null);
 
   const isPublished = form.status === "published";
-  const isClosed = form.status === "closed";
   const { status: linkStatus, copied, copy } = useShareLink(form, isPublished);
 
   const deadline = form.settings.deadline
@@ -60,15 +33,12 @@ export function ResultsHeader({
     : null;
 
   async function handleExport(format: ExportFormat) {
-    const label = format === "csv" ? "CSV" : "Excel";
     setExporting(format);
     setMessage(null);
-    setExported(null);
     try {
       await exportResponses(form.form_id, form.title, format);
-      setExported(`${label} file with ${responseCount} ${responseCount === 1 ? "response" : "responses"} downloaded.`);
-    } catch (err) {
-      setMessage(exportErrorMessage(label, err));
+    } catch {
+      setMessage(`${format === "csv" ? "CSV" : "Excel"} export failed. Try again.`);
     } finally {
       setExporting(null);
     }
@@ -76,7 +46,6 @@ export function ResultsHeader({
 
   async function handleCopy() {
     setMessage(null);
-    setExported(null);
     const ok = await copy();
     if (!ok) setMessage("Could not copy the link. Open Share to copy it by hand.");
   }
@@ -94,18 +63,6 @@ export function ResultsHeader({
             {responseCount} {responseCount === 1 ? "response" : "responses"}
             {deadline && ` · ${form.status === "closed" ? "closed" : "closes"} ${deadline}`}
           </span>
-          {(isPublished || isClosed) && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatusNotice(null);
-                setEditingDeadline(true);
-              }}
-              className="text-sm font-semibold text-[#050d63] hover:underline"
-            >
-              {form.settings.deadline ? "Change deadline" : "Add deadline"}
-            </button>
-          )}
         </div>
       </div>
 
@@ -122,7 +79,7 @@ export function ResultsHeader({
                 {exporting ? "Exporting…" : "Export"}
                 <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem onClick={() => handleExport("csv")}>
                   <FileText aria-hidden="true" />
                   CSV (.csv)
@@ -131,33 +88,8 @@ export function ResultsHeader({
                   <FileSpreadsheet aria-hidden="true" />
                   Excel (.xlsx)
                 </DropdownMenuItem>
-                {/* What the file contains, so owners know before sharing it */}
-                <p className="border-t border-slate-100 px-2 pt-2 pb-1 text-xs leading-relaxed text-slate-500">
-                  One row per response, oldest first: submission time
-                  {form.settings.anonymous ? "" : ", respondent name and email"}, then one column per
-                  question. Files appear as name and link.
-                  {form.settings.anonymous && " Anonymous form: no names or emails are included."}
-                </p>
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
-
-          {(isPublished || isClosed) && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatusNotice(null);
-                setConfirmingStatus(true);
-              }}
-              className={secondaryButton}
-            >
-              {isClosed ? (
-                <LockOpen className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Lock className="h-4 w-4" aria-hidden="true" />
-              )}
-              {isClosed ? "Reopen form" : "Close form"}
-            </button>
           )}
 
           {isPublished && (
@@ -179,11 +111,8 @@ export function ResultsHeader({
         </div>
 
         {/* Announced to screen readers; also confirms the copy for them */}
-        <p role="status" className={exported ? "text-xs font-medium text-green-700" : "sr-only"}>
-          {exported ?? (copied ? "Share link copied to clipboard" : "")}
-        </p>
-        <p role="status" className="min-h-0 text-xs font-medium text-green-700 empty:hidden">
-          {statusNotice}
+        <p role="status" className="sr-only">
+          {copied ? "Share link copied to clipboard" : ""}
         </p>
         {message && (
           <p role="alert" className="text-xs font-medium text-red-600">
@@ -191,48 +120,6 @@ export function ResultsHeader({
           </p>
         )}
       </div>
-
-      <DeadlineDialog
-        form={editingDeadline ? { ...form, response_count: responseCount } : null}
-        onClose={() => setEditingDeadline(false)}
-        onChanged={(updated) => {
-          setEditingDeadline(false);
-          setStatusNotice(
-            updated.settings.deadline
-              ? `Deadline changed to ${new Date(`${updated.settings.deadline}T00:00:00`).toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}.`
-              : "Deadline removed. The form stays open until you close it.",
-          );
-          onFormChange(updated);
-        }}
-      />
-
-      <FormStatusDialog
-        form={confirmingStatus ? { ...form, response_count: responseCount } : null}
-        action={isClosed ? "reopen" : "close"}
-        onClose={() => setConfirmingStatus(false)}
-        onChanged={(updated) => {
-          setConfirmingStatus(false);
-          setStatusNotice(
-            updated.status === "closed"
-              ? "Form closed. It no longer accepts responses."
-              : "Form reopened. The link accepts responses again.",
-          );
-          onFormChange(updated);
-        }}
-      />
     </header>
   );
-}
-
-function exportErrorMessage(label: string, err: unknown): string {
-  if (err instanceof ApiError) {
-    if (err.status === 0) return `${label} export failed: could not reach the server. Check your connection and try again.`;
-    if (err.status === 403) return "You do not have permission to export these responses.";
-    if (err.status === 404) return `${label} export is not available for this form.`;
-  }
-  return `${label} export failed. Try again.`;
 }

@@ -12,18 +12,14 @@ export function ShortTextQuestion({
   describedBy,
   invalid,
 }: QuestionInputProps) {
-  const isEmail = question.config?.input_format === "email";
   return (
     <input
       id={inputId}
-      type={isEmail ? "email" : "text"}
-      inputMode={isEmail ? "email" : undefined}
-      autoComplete={isEmail ? "email" : undefined}
-      spellCheck={isEmail ? false : undefined}
+      type="text"
       value={typeof value === "string" ? value : ""}
       onChange={(e) => onChange(e.target.value)}
       maxLength={question.config?.max_length}
-      placeholder={isEmail ? "name@example.com" : "Type your answer"}
+      placeholder="Type your answer"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       aria-invalid={invalid || undefined}
