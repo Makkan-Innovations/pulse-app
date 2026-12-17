@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  experimental: {
+    // The proxy above gives up after 30 s by default, but running the AI
+    // analysis (POST /forms/{id}/analysis) can take a minute or more while
+    // the ML service wakes up. Matches RUN_TIMEOUT_MS in insights-api.ts.
+    proxyTimeout: 150_000,
+  },
   // Who may show our pages inside an <iframe>. Only our own site — so
   // nobody can put the sign-in or admin pages in a hidden frame and trick
   // people into clicking (clickjacking) — EXCEPT the feedback widget,
