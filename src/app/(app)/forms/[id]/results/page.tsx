@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Inbox } from "lucide-react";
@@ -14,7 +14,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useFormInsights } from "@/hooks/use-form-insights";
 import { getFormById, getFormResponses } from "@/lib/forms-api";
 import type { Form, FormResponse } from "@/types/form";
-import type { Sentiment } from "@/types/insights";
 
 type State =
   | { kind: "loading" }
@@ -53,20 +52,7 @@ export default function FormResultsPage() {
   // The AI analysis loads on its own: slow or missing analysis never
   // holds up the charts and answers. No responses → nothing to analyse.
   const hasResponses = state.kind === "ready" && state.responses.length > 0;
-  const { insights, retry } = useFormInsights(id, hasResponses);
-
-  // "responseId:questionId" → sentiment, so each badge is one lookup
-  const sentimentMap = useMemo(() => {
-    const map = new Map<string, Sentiment>();
-    if (insights.kind === "ready") {
-      for (const s of insights.sentiments) map.set(`${s.responseId}:${s.questionId}`, s.sentiment);
-    }
-    return map;
-  }, [insights]);
-  const sentimentOf = useCallback(
-    (responseId: string, questionId: string) => sentimentMap.get(`${responseId}:${questionId}`),
-    [sentimentMap],
-  );
+  const { insights, isRunning, runError, run, reload } = useFormInsights(id, hasResponses);
 
   if (state.kind === "loading") {
     return <ResultsSkeleton />;
@@ -127,11 +113,17 @@ export default function FormResultsPage() {
               <TabsTrigger value="individual" className={tabClass}>Individual responses</TabsTrigger>
             </TabsList>
             <TabsContent value="summary" className="mt-5 space-y-4 sm:space-y-6">
-              <AiInsightsPanel insights={insights} onRetry={retry} />
-              <ResultsSummary form={form} responses={responses} sentimentOf={sentimentOf} />
+              <AiInsightsPanel
+                insights={insights}
+                isRunning={isRunning}
+                runError={runError}
+                onRun={run}
+                onReload={reload}
+              />
+              <ResultsSummary form={form} responses={responses} />
             </TabsContent>
             <TabsContent value="individual" className="mt-5">
-              <IndividualResponses form={form} responses={responses} sentimentOf={sentimentOf} />
+              <IndividualResponses form={form} responses={responses} />
             </TabsContent>
           </Tabs>
         )}
